@@ -48,6 +48,11 @@ class NfcManager : NfcAdapter.ReaderCallback, ReadingActiveListener, DefaultLife
     var nfcAdapter: NfcAdapter? = null
         private set
     private var isReaderModeEnabled: Boolean = false
+    private var isActivityResumed: Boolean = false
+
+    // Survives pause/resume and adapter restarts: a host that turned reader mode off (e.g. while the camera
+    // scans a QR code) must get it back only by asking.
+    private var isForceDisabled: Boolean = false
 
     private val mBroadcastReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -75,10 +80,12 @@ class NfcManager : NfcAdapter.ReaderCallback, ReadingActiveListener, DefaultLife
     }
 
     override fun onForceEnableReadingMode() {
+        isForceDisabled = false
         enableReaderModeIfNfcEnabled()
     }
 
     override fun onForceDisableReadingMode() {
+        isForceDisabled = true
         disableReaderMode()
     }
 
@@ -95,11 +102,22 @@ class NfcManager : NfcAdapter.ReaderCallback, ReadingActiveListener, DefaultLife
 
     override fun onStart(owner: LifecycleOwner) {
         reader.listener = this
+    }
+
+    // Reader mode left requested across a pause is re-applied by the platform from its own activity
+    // callbacks, where a dead NFC service crashes the app since Android 16. `ON_RESUME` runs after and
+    // `ON_PAUSE` before those callbacks, so holding it only while resumed leaves them nothing to re-apply.
+    override fun onResume(owner: LifecycleOwner) {
+        isActivityResumed = true
         enableReaderModeIfNfcEnabled()
     }
 
-    override fun onStop(owner: LifecycleOwner) {
+    override fun onPause(owner: LifecycleOwner) {
+        isActivityResumed = false
         disableReaderMode()
+    }
+
+    override fun onStop(owner: LifecycleOwner) {
         reader.stopSession(true)
         reader.listener = null
     }
@@ -118,7 +136,7 @@ class NfcManager : NfcAdapter.ReaderCallback, ReadingActiveListener, DefaultLife
 
     private fun enableReaderMode() {
         Log.nfc { "enableReaderMode isReaderModeEnabled $isReaderModeEnabled" }
-        if (activity?.isDestroyed == false) {
+        if (activity?.isDestroyed == false && isActivityResumed && !isForceDisabled) {
             if (isReaderModeEnabled) {
                 disableReaderMode()
                 Thread.sleep(DELAY_BEFORE_ENABLE)
