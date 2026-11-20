@@ -9,6 +9,8 @@ import io.mockk.justRun
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
+import io.mockk.verify
+import io.mockk.verifyOrder
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -39,7 +41,7 @@ internal class NfcManagerTest {
         val nfcManager = nfcManager()
         every { adapter.enableReaderMode(any(), any(), any(), any()) } throws deadNfcService()
 
-        nfcManager.onStart(owner)
+        nfcManager.onResume(owner)
 
         assertTrue(nfcManager.readerModeFailed)
     }
@@ -51,7 +53,7 @@ internal class NfcManagerTest {
             adapter.enableReaderMode(any(), any(), any(), any())
         } throws IllegalStateException("Activity is not resumed")
 
-        nfcManager.onStart(owner)
+        nfcManager.onResume(owner)
 
         assertTrue(nfcManager.readerModeFailed)
     }
@@ -60,7 +62,7 @@ internal class NfcManagerTest {
     fun `successful enable leaves the failure flag clear`() {
         val nfcManager = nfcManager()
 
-        nfcManager.onStart(owner)
+        nfcManager.onResume(owner)
 
         assertFalse(nfcManager.readerModeFailed)
     }
@@ -69,11 +71,11 @@ internal class NfcManagerTest {
     fun `enable recovering after a failure clears the failure flag`() {
         val nfcManager = nfcManager()
         every { adapter.enableReaderMode(any(), any(), any(), any()) } throws deadNfcService()
-        nfcManager.onStart(owner)
+        nfcManager.onResume(owner)
         assertTrue(nfcManager.readerModeFailed)
 
         justRun { adapter.enableReaderMode(any(), any(), any(), any()) }
-        nfcManager.onStart(owner)
+        nfcManager.onResume(owner)
 
         assertFalse(nfcManager.readerModeFailed)
     }
@@ -81,10 +83,53 @@ internal class NfcManagerTest {
     @Test
     fun `dead NFC service on disable does not escape`() {
         val nfcManager = nfcManager()
-        nfcManager.onStart(owner)
+        nfcManager.onResume(owner)
         every { adapter.disableReaderMode(any()) } throws deadNfcService()
 
-        nfcManager.onStop(owner)
+        nfcManager.onPause(owner)
+    }
+
+    @Test
+    fun `reader mode is not requested before the activity is resumed`() {
+        val nfcManager = nfcManager()
+
+        nfcManager.onStart(owner)
+        nfcManager.onForceEnableReadingMode()
+
+        verify(exactly = 0) { adapter.enableReaderMode(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `reader mode is released on pause and requested again on resume`() {
+        val nfcManager = nfcManager()
+        nfcManager.onResume(owner)
+
+        nfcManager.onPause(owner)
+        nfcManager.onForceEnableReadingMode()
+        nfcManager.onResume(owner)
+
+        verifyOrder {
+            adapter.enableReaderMode(activity, nfcManager, any(), any())
+            adapter.disableReaderMode(activity)
+            adapter.enableReaderMode(activity, nfcManager, any(), any())
+        }
+        verify(exactly = 2) { adapter.enableReaderMode(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `force disabled reader mode stays off across pause and resume until force enabled`() {
+        val nfcManager = nfcManager()
+        nfcManager.onResume(owner)
+        nfcManager.onForceDisableReadingMode()
+
+        nfcManager.onPause(owner)
+        nfcManager.onResume(owner)
+
+        verify(exactly = 1) { adapter.enableReaderMode(any(), any(), any(), any()) }
+
+        nfcManager.onForceEnableReadingMode()
+
+        verify(exactly = 2) { adapter.enableReaderMode(any(), any(), any(), any()) }
     }
 
     @Test
