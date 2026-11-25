@@ -30,6 +30,7 @@ import kotlinx.coroutines.withContext
 class DefaultSessionViewDelegate(
     private val nfcManager: NfcManager,
     private val activity: ComponentActivity,
+    private val featureToggles: CardSdkFeatureToggles = CardSdkFeatureToggles(),
 ) : SessionViewDelegate {
 
     var sdkConfig: Config = Config()
@@ -256,6 +257,7 @@ class DefaultSessionViewDelegate(
             nfcManager = nfcManager,
             compositeProvider = compositeProvider,
             iconScanRes = iconScanRes,
+            featureToggles = featureToggles,
         )
             .apply {
                 setOwnerActivity(activity)
