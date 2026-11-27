@@ -59,4 +59,14 @@
     <color name="sdk_warning_background">#33FFB71B</color>
     <color name="sdk_warning_text">#1E1E1E</color>
 
+    <color name="sdk_color_bg_primary">#F4F4F4</color>
+    <color name="sdk_color_bg_inverse">#0F0F0F</color>
+    <color name="sdk_color_text_primary">#0F0F0F</color>
+    <color name="sdk_color_text_secondary">#990F0F0F</color>
+    <color name="sdk_color_text_inverse_primary">#FFFFFF</color>
+    <color name="sdk_color_icon_primary">#0F0F0F</color>
+    <color name="sdk_graphic_status_attention">#FFB71B</color>
+    <color name="sdk_graphic_status_attention_20">#33FFB71B</color>
+    <color name="sdk_text_neutral_primary">#1E1E1E</color>
+
 </resources>

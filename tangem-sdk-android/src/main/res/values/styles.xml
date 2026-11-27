@@ -66,4 +66,39 @@
         <item name="android:lineSpacingExtra">8dp</item>
     </style>
 
+    <style name="Widget.Sdk.Button.Primary.Pill" parent="Widget.Sdk.Button.Primary">
+        <item name="android:textColor">@color/sdk_color_text_inverse_primary</item>
+        <item name="backgroundTint">@color/sdk_color_bg_inverse</item>
+        <item name="cornerRadius">24dp</item>
+    </style>
+
+    <style name="Widget.Sdk.Button.Notification.Pill" parent="Widget.Sdk.Button.Notification">
+        <item name="android:textColor">@color/sdk_text_neutral_primary</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:minHeight">40dp</item>
+        <item name="cornerRadius">20dp</item>
+    </style>
+
+    <style name="TextAppearance.Sdk.AlreadyActivated.Title" parent="">
+        <item name="android:textColor">@color/sdk_color_text_primary</item>
+        <item name="android:textSize">28sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textStyle">bold</item>
+        <item name="lineHeight">34sp</item>
+    </style>
+
+    <style name="TextAppearance.Sdk.AlreadyActivated.Message" parent="">
+        <item name="android:textColor">@color/sdk_color_text_secondary</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="lineHeight">20sp</item>
+    </style>
+
+    <style name="TextAppearance.Sdk.AlreadyActivated.Warning" parent="">
+        <item name="android:textColor">@color/sdk_text_neutral_primary</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="lineHeight">18sp</item>
+    </style>
+
 </resources>

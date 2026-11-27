@@ -1,9 +1,11 @@
 package com.tangem.sdk.ui
 
 import android.content.Context
+import android.graphics.Outline
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import androidx.annotation.UiThread
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.tangem.Log
@@ -81,7 +83,12 @@ class NfcSessionDialog(
         messageWidget = MessageWidget(view.findViewById(R.id.llMessage))
         howToTapWidget = HowToTapWidget(howToContainer, nfcManager, compositeProvider)
         val layoutInflater = LayoutInflater.from(view.context)
-        val welcomeBackView = layoutInflater.inflate(R.layout.already_activated_widget_layout, null)
+        val welcomeBackLayout = if (featureToggles.isNewUserCodeUiEnabled) {
+            R.layout.already_activated_widget_layout_v2
+        } else {
+            R.layout.already_activated_widget_layout
+        }
+        val welcomeBackView = layoutInflater.inflate(welcomeBackLayout, null)
         welcomeBackContainer.removeAllViews()
         welcomeBackContainer.addView(welcomeBackView)
         welcomeBackWidget = AlreadyActivatedWidget(welcomeBackView)
@@ -97,7 +104,20 @@ class NfcSessionDialog(
 
         headerWidget.onHowTo = { show(SessionViewDelegateState.HowToTap) {} }
 
+        if (featureToggles.isNewUserCodeUiEnabled) roundBottomSheetTopCorners()
+
         behavior.state = BottomSheetBehavior.STATE_COLLAPSED
+    }
+
+    private fun roundBottomSheetTopCorners() {
+        val bottomSheet = findDesignBottomSheetView() ?: return
+        val radius = context.resources.getDimension(R.dimen.bottom_sheet_corner_radius)
+        bottomSheet.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height + radius.toInt(), radius)
+            }
+        }
+        bottomSheet.clipToOutline = true
     }
 
     override fun onStop() {
@@ -333,6 +353,15 @@ class NfcSessionDialog(
         welcomeBackWidget.onJustBoughtClick = {
             welcomeBackWidget.onJustBoughtClick = null
             urlOpener.openUrlExternalBrowser(getPreactivatedWalletsUrl(context))
+            welcomeBackContainer.hide()
+            taskContainer.show()
+            findDesignBottomSheetView()?.let { it.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT }
+            dismissInternal()
+            callback.invoke(CompletionResult.Failure(TangemSdkError.UserCancelled()))
+        }
+
+        welcomeBackWidget.onClose = {
+            welcomeBackWidget.onClose = null
             welcomeBackContainer.hide()
             taskContainer.show()
             findDesignBottomSheetView()?.let { it.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT }

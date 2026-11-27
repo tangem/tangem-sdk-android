@@ -12,6 +12,7 @@ class AlreadyActivatedWidget(mainView: View) : BaseSessionDelegateStateWidget(ma
 
     var onConfirm: VoidCallback? = null
     var onJustBoughtClick: VoidCallback? = null
+    var onClose: VoidCallback? = null
 
     private val tvTitle = mainView.findViewById<TextView>(R.id.tvTitle)
     private val tvMessage = mainView.findViewById<TextView>(R.id.tvMessage)
@@ -19,6 +20,7 @@ class AlreadyActivatedWidget(mainView: View) : BaseSessionDelegateStateWidget(ma
     private val tvWarningMessage = mainView.findViewById<TextView>(R.id.tvWarningMessage)
     private val llWarning = mainView.findViewById<LinearLayout>(R.id.warningView)
     private val btnJustBought = llWarning?.findViewById<Button>(R.id.btnJustBought)
+    private val btnClose: View? = mainView.findViewById(R.id.btnClose)
 
     init {
         tvTitle.setText(R.string.already_activated_title)
@@ -27,6 +29,7 @@ class AlreadyActivatedWidget(mainView: View) : BaseSessionDelegateStateWidget(ma
 
         btnConfirm.setOnClickListener { onConfirm?.invoke() }
         btnJustBought?.setOnClickListener { onJustBoughtClick?.invoke() }
+        btnClose?.setOnClickListener { onClose?.invoke() }
     }
 
     override fun setState(params: SessionViewDelegateState) {
