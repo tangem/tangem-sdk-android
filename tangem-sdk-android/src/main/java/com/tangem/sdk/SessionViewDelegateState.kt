@@ -27,6 +27,7 @@ sealed class SessionViewDelegateState {
         val isFirstAttempt: Boolean,
         val showForgotButton: Boolean,
         val cardId: String?,
+        val cardIdSuffix: String? = null,
         val callback: CompletionCallback<String>,
     ) : SessionViewDelegateState()
 

@@ -6,6 +6,7 @@ import com.tangem.*
 import androidx.activity.ComponentActivity
 import com.tangem.common.CardIdFormatter
 import com.tangem.common.UserCodeType
+import com.tangem.common.core.CardIdDisplayFormat
 import com.tangem.common.core.CompletionCallback
 import com.tangem.common.core.Config
 import com.tangem.common.core.ProductType
@@ -142,6 +143,7 @@ class DefaultSessionViewDelegate(
                     isFirstAttempt = isFirstAttempt,
                     showForgotButton = showForgotButton,
                     cardId = cardId,
+                    cardIdSuffix = formatCardIdSuffix(cardId),
                     callback = callback,
                 ),
                 ::onDialogShown,
@@ -283,7 +285,19 @@ class DefaultSessionViewDelegate(
         return formatter.getFormattedCardId(cardId)
     }
 
+    private fun formatCardIdSuffix(cardId: String?): String? {
+        cardId ?: return null
+
+        val suffixFormat = when (sdkConfig.cardIdDisplayFormat) {
+            CardIdDisplayFormat.None -> return null
+            is CardIdDisplayFormat.LastLuhn -> CardIdDisplayFormat.LastLuhn(CARD_ID_SUFFIX_LENGTH)
+            else -> CardIdDisplayFormat.Last(CARD_ID_SUFFIX_LENGTH)
+        }
+        return CardIdFormatter(suffixFormat).getFormattedCardId(cardId)
+    }
+
     companion object {
         private const val DIALOG_NFC_DELAY = 800L
+        private const val CARD_ID_SUFFIX_LENGTH = 4
     }
 }

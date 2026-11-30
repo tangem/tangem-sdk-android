@@ -64,5 +64,15 @@
     <color name="sdk_graphic_status_attention">#FDDE55</color>
     <color name="sdk_graphic_status_attention_20">#33FDDE55</color>
     <color name="sdk_text_neutral_primary">#FFFFFF</color>
+    <color name="sdk_color_bg_disabled">#4A4A4A</color>
+    <color name="sdk_color_bg_status_warning_subtle">#3D2918</color>
+    <color name="sdk_color_text_tertiary">#4DFFFFFF</color>
+    <color name="sdk_color_text_status_info">#109FF0</color>
+    <color name="sdk_color_text_status_error">#FF5E66</color>
+    <color name="sdk_color_border_tertiary">#33FFFFFF</color>
+    <color name="sdk_color_border_status_error">#FF5E66</color>
+    <color name="sdk_color_border_status_warning_subtle">#573414</color>
+    <color name="sdk_color_icon_status_error">#FF5E66</color>
+    <color name="sdk_color_icon_status_warning">#EFA210</color>
 
 </resources>

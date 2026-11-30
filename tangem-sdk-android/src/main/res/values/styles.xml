@@ -67,13 +67,15 @@
     </style>
 
     <style name="Widget.Sdk.Button.Primary.Pill" parent="Widget.Sdk.Button.Primary">
-        <item name="android:textColor">@color/sdk_color_text_inverse_primary</item>
-        <item name="backgroundTint">@color/sdk_color_bg_inverse</item>
+        <item name="android:fontFamily">@font/sdk_inter_medium</item>
+        <item name="android:textColor">@color/sdk_color_button_primary_text_selector</item>
+        <item name="backgroundTint">@color/sdk_color_button_primary_bg_selector</item>
         <item name="cornerRadius">24dp</item>
     </style>
 
     <style name="Widget.Sdk.Button.Notification.Pill" parent="Widget.Sdk.Button.Notification">
         <item name="android:textColor">@color/sdk_text_neutral_primary</item>
+        <item name="android:fontFamily">@font/sdk_inter_medium</item>
         <item name="android:textSize">15sp</item>
         <item name="android:minHeight">40dp</item>
         <item name="cornerRadius">20dp</item>
@@ -82,23 +84,73 @@
     <style name="TextAppearance.Sdk.AlreadyActivated.Title" parent="">
         <item name="android:textColor">@color/sdk_color_text_primary</item>
         <item name="android:textSize">28sp</item>
-        <item name="android:fontFamily">sans-serif</item>
-        <item name="android:textStyle">bold</item>
+        <item name="android:fontFamily">@font/sdk_inter_semibold</item>
         <item name="lineHeight">34sp</item>
     </style>
 
     <style name="TextAppearance.Sdk.AlreadyActivated.Message" parent="">
         <item name="android:textColor">@color/sdk_color_text_secondary</item>
         <item name="android:textSize">16sp</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFamily">@font/sdk_inter_medium</item>
         <item name="lineHeight">20sp</item>
     </style>
 
     <style name="TextAppearance.Sdk.AlreadyActivated.Warning" parent="">
         <item name="android:textColor">@color/sdk_text_neutral_primary</item>
         <item name="android:textSize">13sp</item>
-        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:fontFamily">@font/sdk_inter_regular</item>
         <item name="lineHeight">18sp</item>
+    </style>
+
+    <style name="TextAppearance.Sdk.Heading.Small" parent="">
+        <item name="android:textSize">20sp</item>
+        <item name="android:fontFamily">@font/sdk_inter_semibold</item>
+        <item name="android:letterSpacing">-0.006</item>
+        <item name="lineHeight">24sp</item>
+    </style>
+
+    <style name="TextAppearance.Sdk.Subheading.Medium" parent="">
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">@font/sdk_inter_medium</item>
+        <item name="android:letterSpacing">0.005</item>
+        <item name="lineHeight">18sp</item>
+    </style>
+
+    <style name="TextAppearance.Sdk.Caption.Medium" parent="">
+        <item name="android:textSize">12sp</item>
+        <item name="android:fontFamily">@font/sdk_inter_medium</item>
+        <item name="android:letterSpacing">0.015</item>
+        <item name="lineHeight">16sp</item>
+    </style>
+
+    <style name="TextAppearance.Sdk.Body.Medium" parent="">
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">@font/sdk_inter_medium</item>
+        <item name="lineHeight">20sp</item>
+    </style>
+
+    <style name="Widget.Sdk.TextInputLayout.UserCode" parent="Widget.MaterialComponents.TextInputLayout.FilledBox">
+        <item name="boxBackgroundColor">@android:color/transparent</item>
+        <item name="materialThemeOverlay">@style/ThemeOverlay.Sdk.TextInputLayout.UserCode</item>
+        <item name="boxStrokeColor">@color/sdk_color_user_code_field_stroke_selector</item>
+        <item name="boxStrokeErrorColor">@color/sdk_color_border_status_error</item>
+        <item name="boxStrokeWidth">1dp</item>
+        <item name="boxStrokeWidthFocused">1dp</item>
+        <item name="boxCollapsedPaddingTop">0dp</item>
+        <item name="expandedHintEnabled">false</item>
+        <item name="hintAnimationEnabled">false</item>
+        <item name="hintTextAppearance">@style/TextAppearance.Sdk.Caption.Medium</item>
+        <item name="android:textColorHint">@color/sdk_color_text_tertiary</item>
+        <item name="hintTextColor">@color/sdk_color_text_tertiary</item>
+        <item name="errorIconDrawable">@drawable/ic_alert_circle_24_field</item>
+        <item name="errorIconTint">@color/sdk_color_icon_status_error</item>
+        <item name="endIconMinSize">24dp</item>
+        <item name="errorTextAppearance">@style/TextAppearance.Sdk.Caption.Medium</item>
+        <item name="errorTextColor">@color/sdk_color_text_status_error</item>
+    </style>
+
+    <style name="ThemeOverlay.Sdk.TextInputLayout.UserCode" parent="ThemeOverlay.MaterialComponents.TextInputEditText.FilledBox">
+        <item name="colorSurface">@android:color/transparent</item>
     </style>
 
 </resources>
