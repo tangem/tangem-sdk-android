@@ -78,5 +78,6 @@
     <color name="sdk_color_border_status_warning_subtle">#F7CA75</color>
     <color name="sdk_color_icon_status_error">#FE4142</color>
     <color name="sdk_color_icon_status_warning">#E68A03</color>
+    <color name="sdk_color_icon_accent">#0099FF</color>
 
 </resources>

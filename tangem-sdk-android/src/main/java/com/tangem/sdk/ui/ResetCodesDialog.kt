@@ -74,8 +74,11 @@ class ResetCodesDialog(context: Context) : BaseSdkDialog(context) {
             state.callback(CompletionResult.Success(it.trim()))
         }
 
-        val viewState =
-            SessionViewDelegateState.PinChangeRequested(state.type, state.cardId, state.callback)
+        val viewState = SessionViewDelegateState.PinChangeRequested(
+            type = state.type,
+            cardId = state.cardId,
+            callback = state.callback,
+        )
         setStateAndShow(viewState, pinCodeSetChangeWidget, headerWidget)
         performHapticFeedback()
     }

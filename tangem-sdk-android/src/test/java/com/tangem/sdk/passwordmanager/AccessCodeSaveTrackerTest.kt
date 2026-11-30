@@ -1,0 +1,89 @@
+package com.tangem.sdk.passwordmanager
+
+import com.tangem.common.UserCodeType
+import com.tangem.common.core.ProductType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+internal class AccessCodeSaveTrackerTest {
+
+    private val tracker = AccessCodeSaveTracker(isEnabled = true)
+
+    @Test
+    fun `access code set in a succeeded session is offered for that card`() {
+        tracker.onSessionStarted(CARD_ID, ProductType.RING)
+        tracker.onUserCodeChanged(UserCodeType.AccessCode, ACCESS_CODE)
+
+        val save = tracker.takeOnSessionSucceeded()
+
+        assertEquals(AccessCodeSave(CARD_ID, ProductType.RING, ACCESS_CODE), save)
+    }
+
+    @Test
+    fun `access code is offered only once`() {
+        tracker.onSessionStarted(CARD_ID, ProductType.CARD)
+        tracker.onUserCodeChanged(UserCodeType.AccessCode, ACCESS_CODE)
+        tracker.takeOnSessionSucceeded()
+
+        assertNull(tracker.takeOnSessionSucceeded())
+    }
+
+    @Test
+    fun `failed session offers nothing`() {
+        tracker.onSessionStarted(CARD_ID, ProductType.CARD)
+        tracker.onUserCodeChanged(UserCodeType.AccessCode, ACCESS_CODE)
+        tracker.onSessionFailed()
+
+        assertNull(tracker.takeOnSessionSucceeded())
+    }
+
+    @Test
+    fun `code requested while the command prepares, before the session starts, is offered`() {
+        tracker.onUserCodeChanged(UserCodeType.AccessCode, ACCESS_CODE)
+        tracker.onSessionStarted(CARD_ID, ProductType.CARD)
+
+        val save = tracker.takeOnSessionSucceeded()
+
+        assertEquals(AccessCodeSave(CARD_ID, ProductType.CARD, ACCESS_CODE), save)
+    }
+
+    @Test
+    fun `code of a failed session is not offered after the next session`() {
+        tracker.onUserCodeChanged(UserCodeType.AccessCode, ACCESS_CODE)
+        tracker.onSessionFailed()
+        tracker.onSessionStarted(CARD_ID, ProductType.CARD)
+
+        assertNull(tracker.takeOnSessionSucceeded())
+    }
+
+    @Test
+    fun `passcode is never offered`() {
+        tracker.onSessionStarted(CARD_ID, ProductType.CARD)
+        tracker.onUserCodeChanged(UserCodeType.Passcode, ACCESS_CODE)
+
+        assertNull(tracker.takeOnSessionSucceeded())
+    }
+
+    @Test
+    fun `session without a card id offers nothing`() {
+        tracker.onSessionStarted(cardId = null, productType = ProductType.CARD)
+        tracker.onUserCodeChanged(UserCodeType.AccessCode, ACCESS_CODE)
+
+        assertNull(tracker.takeOnSessionSucceeded())
+    }
+
+    @Test
+    fun `disabled tracker offers nothing`() {
+        val disabledTracker = AccessCodeSaveTracker(isEnabled = false)
+        disabledTracker.onSessionStarted(CARD_ID, ProductType.CARD)
+        disabledTracker.onUserCodeChanged(UserCodeType.AccessCode, ACCESS_CODE)
+
+        assertNull(disabledTracker.takeOnSessionSucceeded())
+    }
+
+    private companion object {
+        const val CARD_ID = "AC01000000000042"
+        const val ACCESS_CODE = "Str0ng code"
+    }
+}

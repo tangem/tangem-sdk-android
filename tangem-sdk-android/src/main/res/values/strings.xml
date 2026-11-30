@@ -23,6 +23,7 @@
     <string name="common_card">card</string>
     <string name="common_card_or_ring">card or ring</string>
     <string name="common_continue">Continue</string>
+    <string name="common_finish">Finish</string>
     <string name="common_error">Error</string>
     <string name="common_ok">OK</string>
     <string name="common_retry">Retry</string>
@@ -89,10 +90,17 @@
     <string name="reset_codes_scan_confirmation_card">Scan another linked card or ring</string>
     <string name="reset_codes_scan_first_card">Scan the card on which you want to reset the %s</string>
     <string name="reset_codes_scan_to_reset">Scan card or ring to reset user codes</string>
+    <string name="reset_codes_success_body">The new code will only apply to this device. You can change it on your other devices later in Settings.</string>
+    <string name="reset_codes_success_body_format">The new code will only apply to your device %s. You can change it on your other devices later in Settings.</string>
     <string name="reset_codes_success_message">Code was reset successfully</string>
+    <string name="reset_codes_success_title">New Access Code is set</string>
     <string name="sign_multiple_chunks_part">Signing part %1$d of %2$d</string>
     <string name="tangem_never_pregenerate_access_code_alert">Tangem never sells wallets along with the pre‑generated access code.</string>
     <string name="tangem_never_pregenerate_code_alert">If, during the first use of the wallet, you are prompted to enter or change the access code, do not use it — this is a scam. Are you activating it for the first time?</string>
+    <string name="user_code_change_access_code_title">New Access Code</string>
+    <string name="user_code_change_confirm_access_code_label">Confirm Access Code</string>
+    <string name="user_code_change_subtitle">Create a new password, then confirm it for this device</string>
+    <string name="user_code_change_subtitle_with_card_format">Create a new password, then confirm it for this device ••%s</string>
     <string name="user_code_request_access_code_label">Access Code</string>
     <string name="user_code_request_access_code_title">Enter access code</string>
     <string name="user_code_request_passcode_title">Enter passcode</string>

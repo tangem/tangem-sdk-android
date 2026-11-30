@@ -4,9 +4,11 @@ import android.app.Activity
 import android.os.Build
 import com.tangem.*
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
 import com.tangem.common.CardIdFormatter
 import com.tangem.common.UserCodeType
 import com.tangem.common.core.CardIdDisplayFormat
+import com.tangem.common.CompletionResult
 import com.tangem.common.core.CompletionCallback
 import com.tangem.common.core.Config
 import com.tangem.common.core.ProductType
@@ -17,11 +19,15 @@ import com.tangem.sdk.extensions.sdkThemeContext
 import com.tangem.sdk.nfc.CompositeNfcLocationProvider
 import com.tangem.sdk.nfc.NfcAntennaLocationProvider
 import com.tangem.sdk.nfc.NfcManager
+import com.tangem.sdk.passwordmanager.AccessCodePasswordSaver
+import com.tangem.sdk.passwordmanager.AccessCodeSave
+import com.tangem.sdk.passwordmanager.AccessCodeSaveTracker
 import com.tangem.sdk.ui.AttestationFailedDialog
 import com.tangem.sdk.ui.NfcEnableDialog
 import com.tangem.sdk.ui.NfcSessionDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -47,6 +53,9 @@ class DefaultSessionViewDelegate(
     private var nfcEnableDialog: NfcEnableDialog? = null
     private var stoppedBySession: Boolean = false
 
+    private val accessCodeSaveTracker = AccessCodeSaveTracker(isEnabled = featureToggles.isNewUserCodeUiEnabled)
+    private val accessCodePasswordSaver by lazy { AccessCodePasswordSaver(activity) }
+
     override suspend fun onSessionStarted(
         cardId: String?,
         message: ViewDelegateMessage?,
@@ -55,6 +64,7 @@ class DefaultSessionViewDelegate(
         productType: ProductType,
     ) {
         Log.view { "onSessionStarted" }
+        accessCodeSaveTracker.onSessionStarted(cardId, productType)
         createAndShowState(
             state = SessionViewDelegateState.Ready(formatCardId(cardId), productType),
             enableHowTo = enableHowTo,
@@ -86,9 +96,16 @@ class DefaultSessionViewDelegate(
     override fun onSessionStopped(message: Message?, onDialogHidden: () -> Unit) {
         Log.view { "session stopped" }
         stoppedBySession = true
-        readingDialog?.show(SessionViewDelegateState.Success(message)) {
+        val accessCodeSave = accessCodeSaveTracker.takeOnSessionSucceeded()
+        val state = if (accessCodeSave != null) {
+            SessionViewDelegateState.AccessCodeChanged(formatCardIdSuffix(accessCodeSave.cardId))
+        } else {
+            SessionViewDelegateState.Success(message)
+        }
+        readingDialog?.show(state) {
             onDialogShown()
             onDialogHidden()
+            accessCodeSave?.let(::offerToSaveAccessCode)
         }
     }
 
@@ -121,6 +138,7 @@ class DefaultSessionViewDelegate(
     }
 
     override fun onError(error: TangemError) {
+        accessCodeSaveTracker.onSessionFailed()
         readingDialog?.show(SessionViewDelegateState.Error(error), ::onDialogShown)
     }
 
@@ -168,7 +186,17 @@ class DefaultSessionViewDelegate(
         Log.view { "showing pin change request with type: $type" }
         val dialog = readingDialog ?: createReadingDialog(activity)
 
-        dialog.show(SessionViewDelegateState.PinChangeRequested(type, cardId, callback), ::onDialogShown)
+        val trackingCallback: CompletionCallback<String> = { result ->
+            if (result is CompletionResult.Success) accessCodeSaveTracker.onUserCodeChanged(type, result.data)
+            callback(result)
+        }
+        val state = SessionViewDelegateState.PinChangeRequested(
+            type = type,
+            cardId = cardId,
+            cardIdSuffix = formatCardIdSuffix(cardId),
+            callback = trackingCallback,
+        )
+        dialog.show(state, ::onDialogShown)
     }
 
     override fun showHealthAlert(onContinue: () -> Unit) {
@@ -177,6 +205,7 @@ class DefaultSessionViewDelegate(
     }
 
     override fun dismiss() {
+        accessCodeSaveTracker.onSessionFailed()
         readingDialog?.dismissInternal()
     }
 
@@ -210,6 +239,10 @@ class DefaultSessionViewDelegate(
 
     override fun attestationCompletedWithWarnings(positive: VoidCallback) {
         AttestationFailedDialog.completedWithWarnings(activity, positive)
+    }
+
+    private fun offerToSaveAccessCode(save: AccessCodeSave) {
+        activity.lifecycleScope.launch { accessCodePasswordSaver.offerToSave(activity, save) }
     }
 
     private fun onDialogShown() {
