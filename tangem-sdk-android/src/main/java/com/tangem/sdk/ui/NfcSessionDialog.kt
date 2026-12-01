@@ -12,6 +12,7 @@ import com.tangem.Log
 import com.tangem.ViewDelegateMessage
 import com.tangem.common.CompletionResult
 import com.tangem.common.Timer
+import com.tangem.common.UserCodeType
 import com.tangem.common.core.*
 import com.tangem.sdk.CardSdkFeatureToggles
 import com.tangem.sdk.R
@@ -28,6 +29,7 @@ import com.tangem.sdk.ui.widget.progressBar.ProgressbarStateWidget
 import com.tangem.sdk.url.DefaultUrlOpener
 import com.tangem.sdk.url.UrlOpener
 import kotlinx.coroutines.Dispatchers
+import androidx.core.view.isVisible
 
 @Suppress("LargeClass")
 class NfcSessionDialog(
@@ -52,6 +54,10 @@ class NfcSessionDialog(
     private lateinit var howToTapWidget: HowToTapWidget
     private lateinit var welcomeBackWidget: AlreadyActivatedWidget
     private var pinCodeRequestWidgetV2: PinCodeRequestWidgetV2? = null
+    private var pinCodeChangeWidgetV2: PinCodeModificationWidgetV2? = null
+    private var accessCodeChangedWidget: AccessCodeChangedWidget? = null
+    private val fullScreenWidgets: List<StateWidget<SessionViewDelegateState>>
+        get() = listOfNotNull(pinCodeRequestWidgetV2, pinCodeChangeWidgetV2, accessCodeChangedWidget)
 
     private var currentState: SessionViewDelegateState? = null
     private val urlOpener: UrlOpener = DefaultUrlOpener(context)
@@ -109,6 +115,12 @@ class NfcSessionDialog(
             val pinCodeView = layoutInflater.inflate(R.layout.pin_code_request_layout_v2, pinCodeContainer, false)
             pinCodeContainer.addView(pinCodeView)
             pinCodeRequestWidgetV2 = PinCodeRequestWidgetV2(pinCodeView).also(stateWidgets::add)
+            pinCodeChangeWidgetV2 = PinCodeModificationWidgetV2(
+                inflateIntoPinCodeContainer(layoutInflater, R.layout.pin_code_change_layout_v2),
+            ).also(stateWidgets::add)
+            accessCodeChangedWidget = AccessCodeChangedWidget(
+                inflateIntoPinCodeContainer(layoutInflater, R.layout.access_code_changed_layout),
+            ).also(stateWidgets::add)
         }
 
         headerWidget.onHowTo = { show(SessionViewDelegateState.HowToTap) {} }
@@ -116,6 +128,13 @@ class NfcSessionDialog(
         if (featureToggles.isNewUserCodeUiEnabled) roundBottomSheetTopCorners()
 
         behavior.state = BottomSheetBehavior.STATE_COLLAPSED
+    }
+
+    private fun inflateIntoPinCodeContainer(inflater: LayoutInflater, layoutRes: Int): View {
+        val view = inflater.inflate(layoutRes, pinCodeContainer, false)
+        view.hide()
+        pinCodeContainer.addView(view)
+        return view
     }
 
     private fun roundBottomSheetTopCorners() {
@@ -177,6 +196,7 @@ class NfcSessionDialog(
         }
     }
 
+    @Suppress("CyclomaticComplexMethod")
     private fun handleSessionViewDelegateState(state: SessionViewDelegateState, onDialogShowed: () -> Unit) {
         when (state) {
             is SessionViewDelegateState.Ready -> onReady(state)
@@ -185,7 +205,8 @@ class NfcSessionDialog(
             is SessionViewDelegateState.SecurityDelay -> onSecurityDelay(state)
             is SessionViewDelegateState.Delay -> onDelay(state)
             is SessionViewDelegateState.PinRequested -> onPinRequestedByToggle(state)
-            is SessionViewDelegateState.PinChangeRequested -> onPinChangeRequested(state)
+            is SessionViewDelegateState.PinChangeRequested -> onPinChangeRequestedByToggle(state)
+            is SessionViewDelegateState.AccessCodeChanged -> onAccessCodeChanged(state, onDialogShowed)
             is SessionViewDelegateState.WrongCard -> onWrongCard(state)
             is SessionViewDelegateState.TagConnected -> onTagConnected(state)
             is SessionViewDelegateState.TagLost -> onTagLost(state)
@@ -300,6 +321,64 @@ class NfcSessionDialog(
         }
     }
 
+    private fun onPinChangeRequestedByToggle(state: SessionViewDelegateState.PinChangeRequested) {
+        val widgetV2 = pinCodeChangeWidgetV2
+        if (widgetV2 != null && state.type == UserCodeType.AccessCode) {
+            onPinChangeRequestedV2(state, widgetV2)
+        } else {
+            onPinChangeRequested(state)
+        }
+    }
+
+    private fun onPinChangeRequestedV2(
+        state: SessionViewDelegateState.PinChangeRequested,
+        widget: PinCodeModificationWidgetV2,
+    ) {
+        enableBottomSheetAnimation()
+        behavior.state = BottomSheetBehavior.STATE_EXPANDED
+        showPinCodeContainer(true)
+
+        widget.onClose = {
+            dismissWithAnimation = false
+            cancel()
+        }
+        widget.onBottomSheetDismiss = {
+            state.callback(CompletionResult.Failure(TangemSdkError.UserCancelled()))
+        }
+        widget.onSave = { code ->
+            enableBottomSheetAnimation()
+            widget.onBottomSheetDismiss = null
+            widget.onSave = null
+            setStateAndShow(getEmptyOnReadyEvent(), headerWidget, touchCardWidget, messageWidget)
+            postUI(msTime = 200) { state.callback(CompletionResult.Success(code.trim())) }
+        }
+
+        setStateAndShow(state, widget)
+        performHapticFeedback()
+    }
+
+    private fun onAccessCodeChanged(state: SessionViewDelegateState.AccessCodeChanged, onFinished: () -> Unit) {
+        val widget = accessCodeChangedWidget ?: return
+        enableBottomSheetAnimation()
+        behavior.state = BottomSheetBehavior.STATE_EXPANDED
+        showPinCodeContainer(true)
+
+        // the code is already on the card, so closing the screen in any way finishes the flow
+        widget.onBottomSheetDismiss = {
+            widget.onFinish = null
+            onFinished()
+        }
+        widget.onFinish = {
+            widget.onFinish = null
+            widget.onBottomSheetDismiss = null
+            dismissInternal()
+            onFinished()
+        }
+
+        setStateAndShow(state, widget)
+        performHapticFeedback()
+    }
+
     private fun onPinChangeRequested(state: SessionViewDelegateState.PinChangeRequested) {
         enableBottomSheetAnimation()
         behavior.state = BottomSheetBehavior.STATE_EXPANDED
@@ -332,6 +411,7 @@ class NfcSessionDialog(
             is SessionViewDelegateState.Success,
             is SessionViewDelegateState.PinRequested,
             is SessionViewDelegateState.PinChangeRequested,
+            is SessionViewDelegateState.AccessCodeChanged,
             is SessionViewDelegateState.Error,
             -> {
                 return
@@ -428,8 +508,7 @@ class NfcSessionDialog(
         vararg views: StateWidget<SessionViewDelegateState>,
     ) {
         handleStateForTrickySecurityDelay(state)
-        val widgetV2 = pinCodeRequestWidgetV2
-        if (widgetV2 != null && pinCodeContainer.visibility == View.VISIBLE && widgetV2 !in views) {
+        if (pinCodeContainer.isVisible && fullScreenWidgets.none { it in views }) {
             showPinCodeContainer(false)
         }
         super.setStateAndShow(state, *views)

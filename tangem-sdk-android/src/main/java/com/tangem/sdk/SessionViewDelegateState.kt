@@ -34,8 +34,11 @@ sealed class SessionViewDelegateState {
     data class PinChangeRequested(
         val type: UserCodeType,
         val cardId: String?,
+        val cardIdSuffix: String? = null,
         val callback: CompletionCallback<String>,
     ) : SessionViewDelegateState()
+
+    data class AccessCodeChanged(val cardIdSuffix: String?) : SessionViewDelegateState()
 
     data class ResetCodes(
         val type: UserCodeType,

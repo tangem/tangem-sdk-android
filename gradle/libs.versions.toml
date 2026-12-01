@@ -1,6 +1,7 @@
 [versions]
 # AndroidX
 activity = "1.8.2"
+credentials = "1.5.0"
 appcompat = "1.6.1"
 biometric = "1.1.0"
 constraintlayout = "2.0.4"
@@ -48,6 +49,7 @@ truth = "1.1.3"
 [libraries]
 # AndroidX
 androidx-activity-ktx = { module = "androidx.activity:activity-ktx", version.ref = "activity" }
+androidx-credentials = { module = "androidx.credentials:credentials", version.ref = "credentials" }
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
 androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
 androidx-constraintlayout = { module = "androidx.constraintlayout:constraintlayout", version.ref = "constraintlayout" }

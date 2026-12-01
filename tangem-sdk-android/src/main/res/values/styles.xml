@@ -102,6 +102,13 @@
         <item name="lineHeight">18sp</item>
     </style>
 
+    <style name="TextAppearance.Sdk.Heading.Medium" parent="">
+        <item name="android:textSize">28sp</item>
+        <item name="android:fontFamily">@font/sdk_inter_semibold</item>
+        <item name="android:letterSpacing">-0.013</item>
+        <item name="lineHeight">34sp</item>
+    </style>
+
     <style name="TextAppearance.Sdk.Heading.Small" parent="">
         <item name="android:textSize">20sp</item>
         <item name="android:fontFamily">@font/sdk_inter_semibold</item>
@@ -147,6 +154,26 @@
         <item name="endIconMinSize">24dp</item>
         <item name="errorTextAppearance">@style/TextAppearance.Sdk.Caption.Medium</item>
         <item name="errorTextColor">@color/sdk_color_text_status_error</item>
+    </style>
+
+    <style name="Widget.Sdk.TextInputLayout.UserCode.ExpandedHint">
+        <item name="expandedHintEnabled">true</item>
+        <item name="hintAnimationEnabled">true</item>
+    </style>
+
+    <style name="Widget.Sdk.TextInputEditText.UserCode" parent="">
+        <item name="android:autofillHints">none</item>
+        <item name="android:importantForAutofill">no</item>
+        <item name="android:inputType">textPassword</item>
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingTop">22dp</item>
+        <item name="android:paddingEnd">0dp</item>
+        <item name="android:paddingBottom">10dp</item>
+        <item name="android:privateImeOptions">disableAutofill</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:textAppearance">@style/TextAppearance.Sdk.Body.Medium</item>
+        <item name="android:textColor">@color/sdk_color_text_primary</item>
+        <item name="android:textCursorDrawable">@drawable/bg_user_code_cursor</item>
     </style>
 
     <style name="ThemeOverlay.Sdk.TextInputLayout.UserCode" parent="ThemeOverlay.MaterialComponents.TextInputEditText.FilledBox">

@@ -1,0 +1,105 @@
+package com.tangem.sdk.passwordmanager
+
+import android.app.Activity
+import androidx.credentials.CreateCredentialRequest
+import androidx.credentials.CreatePasswordRequest
+import androidx.credentials.CredentialManager
+import androidx.credentials.exceptions.CreateCredentialCancellationException
+import androidx.credentials.exceptions.CreateCredentialNoCreateOptionException
+import com.tangem.common.core.ProductType
+import io.mockk.coEvery
+import io.mockk.mockk
+import io.mockk.slot
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+internal class AccessCodePasswordSaverTest {
+
+    private val credentialManager: CredentialManager = mockk()
+    private val activity: Activity = mockk()
+    private val saver = AccessCodePasswordSaver(credentialManager)
+
+    @Test
+    fun `card code is saved under the card`() = runTest {
+        assertEquals("Tangem ••0042", savedUsername(ProductType.CARD))
+    }
+
+    @Test
+    fun `ring code is saved under the ring`() = runTest {
+        assertEquals("Tangem Ring ••0042", savedUsername(ProductType.RING))
+    }
+
+    @Test
+    fun `the access code is the saved password`() = runTest {
+        val request = slot<CreateCredentialRequest>()
+        coEvery { credentialManager.createCredential(activity, capture(request)) } returns mockk()
+
+        saver.offerToSave(activity, save(ProductType.CARD))
+
+        assertEquals(ACCESS_CODE, (request.captured as CreatePasswordRequest).password)
+    }
+
+    @Test
+    fun `public entry point saves the given code under the given card`() = runTest {
+        val request = slot<CreateCredentialRequest>()
+        coEvery { credentialManager.createCredential(activity, capture(request)) } returns mockk()
+
+        saver.offerToSave(
+            activity,
+            cardId = "AC01000000000042",
+            productType = ProductType.RING,
+            accessCode = ACCESS_CODE,
+        )
+
+        val passwordRequest = request.captured as CreatePasswordRequest
+        assertEquals("Tangem Ring ••0042", passwordRequest.id)
+        assertEquals(ACCESS_CODE, passwordRequest.password)
+    }
+
+    @Test
+    fun `declined sheet completes`() = runTest {
+        offerFailingWith(CreateCredentialCancellationException())
+    }
+
+    @Test
+    fun `missing provider completes`() = runTest {
+        offerFailingWith(CreateCredentialNoCreateOptionException())
+    }
+
+    @Test
+    fun `provider failure outside the credentials contract completes`() = runTest {
+        offerFailingWith(IllegalStateException("Google services are unavailable"))
+    }
+
+    @Test(expected = CancellationException::class)
+    fun `coroutine cancellation is not swallowed`() = runTest {
+        offerFailingWith(CancellationException("screen closed"))
+    }
+
+    private suspend fun savedUsername(productType: ProductType): String {
+        val request = slot<CreateCredentialRequest>()
+        coEvery { credentialManager.createCredential(activity, capture(request)) } returns mockk()
+
+        saver.offerToSave(activity, save(productType))
+
+        return (request.captured as CreatePasswordRequest).id
+    }
+
+    private suspend fun offerFailingWith(error: Exception) {
+        coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } throws error
+
+        saver.offerToSave(activity, save(ProductType.CARD))
+    }
+
+    private fun save(productType: ProductType) = AccessCodeSave(
+        cardId = "AC01000000000042",
+        productType = productType,
+        accessCode = ACCESS_CODE,
+    )
+
+    private companion object {
+        const val ACCESS_CODE = "Str0ng code"
+    }
+}
