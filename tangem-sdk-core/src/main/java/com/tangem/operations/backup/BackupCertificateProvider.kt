@@ -3,7 +3,6 @@ package com.tangem.operations.backup
 import com.tangem.common.CompletionResult
 import com.tangem.common.card.FirmwareVersion
 import com.tangem.common.core.CompletionCallback
-import com.tangem.common.core.Config
 import com.tangem.common.core.TangemSdkError
 import com.tangem.common.extensions.guard
 import com.tangem.common.extensions.hexToBytes
@@ -15,12 +14,12 @@ import com.tangem.operations.attestation.service.OnlineAttestationServiceFactory
 
 internal class BackupCertificateProvider(
     secureStorage: SecureStorage,
-    private val config: Config,
+    private val tangemApiService: TangemApiService,
 ) {
 
     private val factory: OnlineAttestationServiceFactory by lazy {
         OnlineAttestationServiceFactory(
-            tangemApiService = TangemApiService { config.tangemApiBaseUrl },
+            tangemApiService = tangemApiService,
             secureStorage = secureStorage,
         )
     }

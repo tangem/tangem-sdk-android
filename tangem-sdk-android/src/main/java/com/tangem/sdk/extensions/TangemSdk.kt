@@ -12,6 +12,7 @@ import com.tangem.common.authentication.keystore.KeystoreManager
 import com.tangem.common.core.Config
 import com.tangem.common.services.secure.SecureStorage
 import com.tangem.crypto.bip39.Wordlist
+import com.tangem.operations.attestation.api.TangemApiService
 import com.tangem.sdk.DefaultSessionViewDelegate
 import com.tangem.sdk.authentication.AndroidAuthenticationManager
 import com.tangem.sdk.authentication.AndroidKeystoreManager
@@ -23,7 +24,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-fun TangemSdk.Companion.init(activity: ComponentActivity, config: Config = Config()): TangemSdk {
+fun TangemSdk.Companion.init(
+    activity: ComponentActivity,
+    tangemApiService: TangemApiService,
+    config: Config = Config(),
+): TangemSdk {
     val secureStorage = SecureStorage.create(activity)
     val nfcManager = TangemSdk.initNfcManager(activity)
 
@@ -37,11 +42,16 @@ fun TangemSdk.Companion.init(activity: ComponentActivity, config: Config = Confi
         nfcAvailabilityProvider = nfcAvailabilityProvider,
         secureStorage = secureStorage,
         wordlist = Wordlist.getWordlist(),
+        tangemApiService = tangemApiService,
         config = config,
     )
 }
 
-fun TangemSdk.Companion.initWithBiometrics(activity: FragmentActivity, config: Config = Config()): TangemSdk {
+fun TangemSdk.Companion.initWithBiometrics(
+    activity: FragmentActivity,
+    tangemApiService: TangemApiService,
+    config: Config = Config(),
+): TangemSdk {
     val secureStorage = SecureStorage.create(activity)
     val nfcManager = TangemSdk.initNfcManager(activity)
     val authenticationManager = initAuthenticationManager(activity)
@@ -59,12 +69,14 @@ fun TangemSdk.Companion.initWithBiometrics(activity: FragmentActivity, config: C
         authenticationManager = authenticationManager,
         keystoreManager = keystoreManager,
         wordlist = Wordlist.getWordlist(),
+        tangemApiService = tangemApiService,
         config = config,
     )
 }
 
 fun TangemSdk.Companion.customDelegate(
     activity: ComponentActivity,
+    tangemApiService: TangemApiService,
     viewDelegate: SessionViewDelegate? = null,
     config: Config = Config(),
 ): TangemSdk {
@@ -82,6 +94,7 @@ fun TangemSdk.Companion.customDelegate(
         nfcAvailabilityProvider = nfcAvailabilityProvider,
         secureStorage = secureStorage,
         wordlist = Wordlist.getWordlist(),
+        tangemApiService = tangemApiService,
         config = config,
     )
 }

@@ -1,76 +1,30 @@
 package com.tangem.operations.attestation.api
 
-import com.tangem.common.extensions.toHexString
-import com.tangem.common.json.MoshiJsonConverter
-import com.tangem.common.services.Result
-import com.tangem.common.services.performRequest
-import com.tangem.operations.attestation.api.models.CardArtworksResponse
-import com.tangem.operations.attestation.api.models.CardVerificationInfoResponse
-import okhttp3.OkHttpClient
-import retrofit2.Retrofit
-import retrofit2.converter.moshi.MoshiConverterFactory
+import com.tangem.operations.attestation.api.models.CardArtworks
+import com.tangem.operations.attestation.api.models.CardVerificationInfo
 
 /**
- * Tangem API service
- *
- * @property baseUrl base URL for the API service
- *
-[REDACTED_AUTHOR]
+ * Tangem API calls the SDK needs for online attestation and card artworks. The host app implements it on top
+ * of its own HTTP stack, so environments, headers and authorization stay in the app.
  */
-internal class TangemApiService(private val baseUrlProvider: () -> String) {
+interface TangemApiService {
 
-    private val baseUrl: String get() = baseUrlProvider()
+    /** Card certificates for online attestation. [cardPublicKey] is hex-encoded. */
+    suspend fun getCardVerificationInfo(cardId: String, cardPublicKey: String): TangemApiResult<CardVerificationInfo>
 
-    private val tangemTechApi: TangemTechApi by lazy(::create)
+    /** Signed artwork links of the card. [cardPublicKey] is hex-encoded. */
+    suspend fun getCardArtworks(cardId: String, cardPublicKey: String): TangemApiResult<CardArtworks>
 
-    suspend fun getOnlineAttestationResponse(
-        cardId: String,
-        cardPublicKey: ByteArray,
-    ): Result<CardVerificationInfoResponse> {
-        if (baseUrl.isBlank()) {
-            return Result.Failure(IllegalArgumentException("Base URL is not set"))
-        }
+    /** Raw bytes of an artwork image from a link returned by [getCardArtworks]. */
+    suspend fun downloadArtwork(url: String): TangemApiResult<ByteArray>
+}
 
-        return try {
-            val response = tangemTechApi.getCardVerificationInfo(
-                url = baseUrl + "card",
-                cardId = cardId,
-                publicKey = cardPublicKey.toHexString(),
-            )
+sealed interface TangemApiResult<out T> {
 
-            Result.Success(response)
-        } catch (e: Exception) {
-            Result.Failure(e)
-        }
-    }
+    data class Success<T>(val data: T) : TangemApiResult<T>
 
-    suspend fun loadArtwork(cardId: String, cardPublicKey: ByteArray): Result<CardArtworksResponse> {
-        if (baseUrl.isBlank()) {
-            return Result.Failure(IllegalArgumentException("Base URL is not set"))
-        }
+    /** The backend has no data for the card: 403, 404 or an empty body. */
+    data object NotFound : TangemApiResult<Nothing>
 
-        return performRequest {
-            tangemTechApi.getCardArtworks(
-                url = baseUrl + "card/artworks",
-                cardId = cardId,
-                publicKey = cardPublicKey.toHexString(),
-            )
-        }
-    }
-
-    private fun create(): TangemTechApi {
-        val builder = Retrofit.Builder()
-            .baseUrl(baseUrl)
-            .addConverterFactory(MoshiConverterFactory.create(MoshiJsonConverter.INSTANCE.moshi))
-            .client(
-                OkHttpClient.Builder()
-                    .apply {
-                        TangemApiServiceSettings.apiInterceptors.forEach(::addInterceptor)
-                    }
-                    .build(),
-            )
-            .build()
-
-        return builder.create(TangemTechApi::class.java)
-    }
+    data class Failure(val cause: Throwable) : TangemApiResult<Nothing>
 }

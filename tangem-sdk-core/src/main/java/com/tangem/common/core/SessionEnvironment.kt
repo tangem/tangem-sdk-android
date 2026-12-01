@@ -10,6 +10,7 @@ import com.tangem.common.services.secure.SecureStorage
 import com.tangem.common.services.secure.TerminalKeysService
 import com.tangem.common.services.secure.TerminalKeysStorage
 import com.tangem.common.v8.CardAccessTokens
+import com.tangem.operations.attestation.api.TangemApiService
 import java.lang.ref.WeakReference
 
 /**
@@ -19,6 +20,7 @@ import java.lang.ref.WeakReference
 class SessionEnvironment(
     val config: Config,
     val secureStorage: SecureStorage,
+    val tangemApiService: TangemApiService,
 ) {
     /**
      * Current card, read by preflight `Read` command

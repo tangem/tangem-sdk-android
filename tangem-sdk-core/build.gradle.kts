@@ -34,9 +34,6 @@ dependencies {
     implementation(libs.network.moshi)
     implementation(libs.network.moshi.kotlin)
     kapt(libs.network.moshi.codegen)
-    implementation(libs.network.okhttp.logging)
-    implementation(libs.network.retrofit)
-    implementation(libs.network.retrofit.moshi)
 
     // testing
     testImplementation(libs.test.junit5)

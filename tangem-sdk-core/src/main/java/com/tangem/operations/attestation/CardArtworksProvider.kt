@@ -5,26 +5,24 @@ import com.tangem.common.card.EllipticCurve
 import com.tangem.common.card.FirmwareVersion
 import com.tangem.common.core.TangemSdkError
 import com.tangem.common.extensions.hexToBytes
+import com.tangem.common.extensions.toHexString
 import com.tangem.common.services.ArtworksStorage
 import com.tangem.common.services.Result
 import com.tangem.crypto.CryptoUtils
+import com.tangem.operations.attestation.api.TangemApiResult
 import com.tangem.operations.attestation.api.TangemApiService
-import com.tangem.operations.attestation.api.models.CardArtworksResponse
+import com.tangem.operations.attestation.api.models.CardArtworks
 import com.tangem.operations.attestation.verification.ManufacturerPublicKey
 import com.tangem.operations.attestation.verification.ManufacturerPublicKeyProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.io.File
 
 class CardArtworksProvider(
-    private val tangemApiBaseUrlProvider: () -> String,
-    private val artworksDirectory: File,
+    private val tangemApiService: TangemApiService,
+    artworksDirectory: File,
 ) {
 
-    private val service: TangemApiService by lazy { TangemApiService(tangemApiBaseUrlProvider) }
-    private val okHttpClient: OkHttpClient by lazy { OkHttpClient() }
     private val store = ArtworksStorage(artworksDirectory)
 
     suspend fun getArtwork(
@@ -36,13 +34,16 @@ class CardArtworksProvider(
     ): Result<ByteArray> = withContext(Dispatchers.IO) {
         store.get(cardId, cardPublicKey, size)?.let {
             Result.Success(it)
-        } ?: when (val result = service.loadArtwork(cardId, cardPublicKey)) {
-            is Result.Failure -> {
+        } ?: when (val result = tangemApiService.getCardArtworks(cardId, cardPublicKey.toHexString())) {
+            TangemApiResult.NotFound -> {
+                Result.Failure(TangemSdkError.NetworkError(customMessage = "Empty response: artworks not found"))
+            }
+            is TangemApiResult.Failure -> {
                 Result.Failure(
-                    TangemSdkError.NetworkError(customMessage = "Empty response: ${result.error.message}"),
+                    TangemSdkError.NetworkError(customMessage = "Empty response: ${result.cause.message}"),
                 )
             }
-            is Result.Success -> {
+            is TangemApiResult.Success -> {
                 val manufacturerPublicKey = ManufacturerPublicKeyProvider(firmwareVersion, manufacturerName).get()
                     ?: return@withContext Result.Failure(TangemSdkError.VerificationFailed())
                 verifyArtwork(cardId, manufacturerPublicKey, cardPublicKey, size, result.data)
@@ -56,7 +57,7 @@ class CardArtworksProvider(
         manufacturerPublicKey: ManufacturerPublicKey,
         cardPublicKey: ByteArray,
         size: ArtworkSize,
-        response: CardArtworksResponse,
+        response: CardArtworks,
     ): Result<ByteArray> = withContext(Dispatchers.IO) {
         if (response.imageLargeSignature.isEmpty() || response.imageLargeUrl.isEmpty()) {
             return@withContext Result.Failure(TangemSdkError.VerificationFailed())
@@ -129,19 +130,11 @@ class CardArtworksProvider(
         return url.substringAfterLast('/').substringBeforeLast('.')
     }
 
-    private suspend fun downloadImage(urlString: String): Result<ByteArray> = withContext(Dispatchers.IO) {
-        try {
-            val response = okHttpClient
-                .newCall(Request.Builder().url(urlString).build())
-                .execute()
-            if (!response.isSuccessful) {
-                return@withContext Result.Failure(TangemSdkError.NetworkError(response.code.toString()))
-            }
-            response.body?.bytes()?.let {
-                Result.Success(it)
-            } ?: Result.Failure(TangemSdkError.NetworkError("Empty response body"))
-        } catch (throwable: Throwable) {
-            Result.Failure(TangemSdkError.ExceptionError(throwable))
+    private suspend fun downloadImage(url: String): Result<ByteArray> {
+        return when (val result = tangemApiService.downloadArtwork(url)) {
+            is TangemApiResult.Success -> Result.Success(result.data)
+            TangemApiResult.NotFound -> Result.Failure(TangemSdkError.NetworkError("Artwork image not found"))
+            is TangemApiResult.Failure -> Result.Failure(TangemSdkError.ExceptionError(result.cause))
         }
     }
 

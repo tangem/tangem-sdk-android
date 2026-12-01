@@ -27,6 +27,7 @@ import com.tangem.crypto.hdWallet.masterkey.AnyMasterKeyFactory
 import com.tangem.operations.ScanTask
 import com.tangem.operations.attestation.AttestCardKeyCommand
 import com.tangem.operations.attestation.AttestCardKeyResponse
+import com.tangem.operations.attestation.api.TangemApiService
 import com.tangem.operations.derivation.DeriveWalletPublicKeyTask
 import com.tangem.operations.derivation.DeriveWalletPublicKeysTask
 import com.tangem.operations.derivation.ExtendedPublicKeysMap
@@ -59,6 +60,7 @@ import kotlinx.coroutines.flow.StateFlow
  * Its default implementation, NfcCardReader, is in our tangem-sdk module.
  * @property viewDelegate An interface that allows interaction with users and shows relevant UI.
  * Its default implementation, DefaultCardSessionViewDelegate, is in our tangem-sdk module.
+ * @property tangemApiService Tangem API calls for online attestation and card artworks, implemented by the app.
  * @property config allows to change a number of parameters for communication with Tangem cards.
  * Do not change the default values unless you know what you are doing.
  */
@@ -69,6 +71,7 @@ class TangemSdk(
     private val nfcAvailabilityProvider: NfcAvailabilityProvider,
     val secureStorage: SecureStorage,
     val wordlist: Wordlist,
+    val tangemApiService: TangemApiService,
     var config: Config = Config(),
     val authenticationManager: AuthenticationManager = DummyAuthenticationManager(),
     val keystoreManager: KeystoreManager = DummyKeystoreManager(),
@@ -1302,7 +1305,7 @@ class TangemSdk(
         preflightReadFilter: PreflightReadFilter? = null,
         config: Config = this.config,
     ): CardSession {
-        val environment = SessionEnvironment(config, secureStorage)
+        val environment = SessionEnvironment(config, secureStorage, tangemApiService)
 
         if (accessCode != null) {
             environment.accessCode = UserCode(UserCodeType.AccessCode, accessCode)

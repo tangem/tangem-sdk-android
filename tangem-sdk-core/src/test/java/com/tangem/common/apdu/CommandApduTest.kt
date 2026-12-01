@@ -6,10 +6,11 @@ import com.tangem.common.core.SessionEnvironment
 import com.tangem.common.services.InMemoryStorage
 import com.tangem.common.tlv.TlvBuilder
 import com.tangem.common.tlv.TlvTag
+import io.mockk.mockk
 import org.junit.Test
 
 class CommandApduTest {
-    private val environment = SessionEnvironment(Config(), InMemoryStorage())
+    private val environment = SessionEnvironment(Config(), InMemoryStorage(), mockk())
 
     @Test
     fun `simple READ command to bytes`() {

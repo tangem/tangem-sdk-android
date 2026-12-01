@@ -42,7 +42,6 @@ class DependencyContainer(context: Context) {
                 DerivationPath(rawPath = "m/44/1"),
             ),
         )
-        tangemApiBaseUrl = "https://api.tangem.org/"
     }
 
     val logger: TangemSdkLogger = TangemSdk.createLogger(LogFormat.StairsFormatter())
@@ -90,6 +89,7 @@ class DependencyContainer(context: Context) {
             nfcAvailabilityProvider = nfcAvailabilityProvider,
             secureStorage = secureStorage,
             wordlist = wordlist,
+            tangemApiService = DemoTangemApiService(),
             config = config,
             authenticationManager = authenticationManager,
             keystoreManager = TangemSdk.initKeystoreManager(authenticationManager, secureStorage),

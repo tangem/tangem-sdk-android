@@ -7,7 +7,6 @@ import com.tangem.common.extensions.guard
 import com.tangem.common.json.MoshiJsonConverter
 import com.tangem.common.services.TrustedCardsRepo
 import com.tangem.common.services.secure.SecureStorage
-import com.tangem.operations.attestation.api.TangemApiService
 import com.tangem.operations.attestation.service.OnlineAttestationServiceFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -170,7 +169,7 @@ class AttestationTask(
         }
 
         val factory = OnlineAttestationServiceFactory(
-            tangemApiService = TangemApiService { session.environment.config.tangemApiBaseUrl },
+            tangemApiService = session.environment.tangemApiService,
             secureStorage = session.environment.secureStorage,
         )
         val onlineAttestationService = factory.create(card)

@@ -91,7 +91,7 @@ class BackupService @JvmOverloads constructor(
     private val backupCertificateProvider by lazy {
         BackupCertificateProvider(
             secureStorage = sdk.secureStorage,
-            config = sdk.config,
+            tangemApiService = sdk.tangemApiService,
         )
     }
 
