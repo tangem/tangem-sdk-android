@@ -37,7 +37,7 @@ class PinCodeModificationWidgetV2(mainView: View) : BaseSessionDelegateStateWidg
             if (validate() != CodesState.MATCH) return@setOnClickListener
             mainView.requestFocus()
             mainView.hideSoftKeyboard()
-            val code = etPinCodeConfirm.text?.toString().orEmpty()
+            val code = etPinCodeConfirm.text?.toString().orEmpty().trim()
             onSave?.let { save -> postUI(msTime = 250) { save(code) } }
         }
     }
@@ -81,8 +81,8 @@ class PinCodeModificationWidgetV2(mainView: View) : BaseSessionDelegateStateWidg
     }
 
     private fun validate(): CodesState {
-        val code = etPinCode.text?.toString().orEmpty()
-        val confirmation = etPinCodeConfirm.text?.toString().orEmpty()
+        val code = etPinCode.text?.toString().orEmpty().trim()
+        val confirmation = etPinCodeConfirm.text?.toString().orEmpty().trim()
         return when {
             code.isEmpty() || confirmation.isEmpty() -> CodesState.UNDEFINED
             code.length < PIN_CODE_MIN_LENGTH || confirmation.length < PIN_CODE_MIN_LENGTH -> CodesState.TOO_SHORT
