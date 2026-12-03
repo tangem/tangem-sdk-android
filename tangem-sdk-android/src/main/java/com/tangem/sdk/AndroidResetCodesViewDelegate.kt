@@ -3,6 +3,7 @@ package com.tangem.sdk
 import android.app.Activity
 import androidx.appcompat.app.AlertDialog
 import com.tangem.common.StringsLocator
+import com.tangem.common.UserCodeType
 import com.tangem.common.core.TangemError
 import com.tangem.common.extensions.VoidCallback
 import com.tangem.operations.resetcode.ResetCodesViewDelegate
@@ -11,7 +12,10 @@ import com.tangem.sdk.extensions.SecurityModeController
 import com.tangem.sdk.extensions.sdkThemeContext
 import com.tangem.sdk.ui.ResetCodesDialog
 
-class AndroidResetCodesViewDelegate(val activity: Activity) : ResetCodesViewDelegate {
+class AndroidResetCodesViewDelegate(
+    val activity: Activity,
+    private val onAccessCodeRestored: (cardId: String?, accessCode: String) -> Unit = { _, _ -> },
+) : ResetCodesViewDelegate {
 
     override var stopSessionCallback: VoidCallback = {}
 
@@ -61,6 +65,10 @@ class AndroidResetCodesViewDelegate(val activity: Activity) : ResetCodesViewDele
                 }
             }.create().show()
         }
+    }
+
+    override fun onUserCodeRestored(type: UserCodeType, cardId: String?, code: String) {
+        if (type == UserCodeType.AccessCode) onAccessCodeRestored(cardId, code)
     }
 
     private fun createResetCodesDialog(): ResetCodesDialog {
