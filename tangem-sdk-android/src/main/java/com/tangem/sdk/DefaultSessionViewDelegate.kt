@@ -97,7 +97,7 @@ class DefaultSessionViewDelegate(
         Log.view { "session stopped" }
         stoppedBySession = true
         val accessCodeSave = accessCodeSaveTracker.takeOnSessionSucceeded()
-        val state = if (accessCodeSave != null) {
+        val state = if (accessCodeSave?.isNewCode == true) {
             SessionViewDelegateState.AccessCodeChanged(formatCardIdSuffix(accessCodeSave.cardId))
         } else {
             SessionViewDelegateState.Success(message)
@@ -167,6 +167,10 @@ class DefaultSessionViewDelegate(
                 ::onDialogShown,
             )
         }
+    }
+
+    override fun onUserCodeEntered(type: UserCodeType, cardId: String?, code: String) {
+        accessCodeSaveTracker.onUserCodeEntered(type, cardId, code)
     }
 
     override fun showWelcomeBackWarning(callback: CompletionCallback<Unit>) {

@@ -75,6 +75,12 @@ interface SessionViewDelegate {
         callback: CompletionCallback<String>,
     )
 
+    /**
+     * Called when the user has entered a code requested by [requestUserCode]. [cardId] is not formatted for display.
+     * The card has accepted the code only if the session then succeeds: a wrong code is requested again.
+     */
+    fun onUserCodeEntered(type: UserCodeType, cardId: String?, code: String) {}
+
     fun showWelcomeBackWarning(callback: CompletionCallback<Unit>)
 
     /**
