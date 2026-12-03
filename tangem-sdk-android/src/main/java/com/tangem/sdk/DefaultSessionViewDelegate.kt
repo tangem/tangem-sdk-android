@@ -43,7 +43,12 @@ class DefaultSessionViewDelegate(
     var sdkConfig: Config = Config()
 
     override val viewVisibility: MutableStateFlow<Boolean> = MutableStateFlow(false)
-    override val resetCodesViewDelegate: ResetCodesViewDelegate = AndroidResetCodesViewDelegate(activity)
+    override val resetCodesViewDelegate: ResetCodesViewDelegate = AndroidResetCodesViewDelegate(
+        activity = activity,
+        onAccessCodeRestored = { cardId, accessCode ->
+            accessCodeSaveTracker.onAccessCodeRestored(cardId, accessCode)?.let(::offerToSaveAccessCode)
+        },
+    )
 
     private var readingDialog: NfcSessionDialog? = null
         set(value) {

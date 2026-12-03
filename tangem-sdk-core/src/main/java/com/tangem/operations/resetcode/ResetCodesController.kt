@@ -100,6 +100,7 @@ class ResetCodesController(
                 if (result.data) {
                     resetService.proceed(cardId)
                 } else { // completed
+                    codeType?.let { viewDelegate.onUserCodeRestored(type = it, cardId = cardId, code = newCode) }
                     viewDelegate.hide {
                         callback?.invoke(CompletionResult.Success(newCode))
                     }
@@ -124,6 +125,9 @@ interface ResetCodesViewDelegate {
     fun showError(error: TangemError)
 
     fun showAlert(title: String, message: String, onContinue: VoidCallback)
+
+    /** Called once the restored [code] has been written to the card with [cardId]. */
+    fun onUserCodeRestored(type: UserCodeType, cardId: String?, code: String) {}
 }
 
 sealed class ResetCodesViewState {
