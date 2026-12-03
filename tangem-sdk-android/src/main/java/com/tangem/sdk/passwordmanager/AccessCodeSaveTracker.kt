@@ -55,6 +55,17 @@ internal class AccessCodeSaveTracker(private val isEnabled: Boolean) {
         enteredAccessCode = null
     }
 
+    fun onAccessCodeRestored(cardId: String?, accessCode: String): AccessCodeSave? {
+        if (!isEnabled) return null
+        // the code entered before the restore is the forgotten one
+        enteredAccessCode = null
+        if (cardId == null) {
+            Log.error { "Cannot offer to save the restored access code: no card id" }
+            return null
+        }
+        return AccessCodeSave(cardId = cardId, productType = productType, accessCode = accessCode)
+    }
+
     fun takeOnSessionSucceeded(): AccessCodeSave? {
         val newCode = newAccessCode
         val entered = enteredAccessCode

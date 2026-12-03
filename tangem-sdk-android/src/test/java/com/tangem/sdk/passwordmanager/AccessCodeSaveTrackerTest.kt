@@ -122,6 +122,32 @@ internal class AccessCodeSaveTrackerTest {
     }
 
     @Test
+    fun `restored access code is offered with the product type of the session that wrote it`() {
+        tracker.onSessionStarted(CARD_ID, ProductType.RING)
+
+        val save = tracker.onAccessCodeRestored(CARD_ID, ACCESS_CODE)
+
+        assertEquals(AccessCodeSave(CARD_ID, ProductType.RING, ACCESS_CODE), save)
+    }
+
+    @Test
+    fun `restored access code is not offered again when the session ends`() {
+        tracker.onSessionStarted(CARD_ID, ProductType.CARD)
+        tracker.onAccessCodeRestored(CARD_ID, ACCESS_CODE)
+
+        assertNull(tracker.takeOnSessionSucceeded())
+    }
+
+    @Test
+    fun `code entered before the restore is not offered when the session ends`() {
+        tracker.onSessionStarted(CARD_ID, ProductType.CARD)
+        tracker.onUserCodeEntered(UserCodeType.AccessCode, CARD_ID, "forgotten code")
+        tracker.onAccessCodeRestored(CARD_ID, ACCESS_CODE)
+
+        assertNull(tracker.takeOnSessionSucceeded())
+    }
+
+    @Test
     fun `entered passcode is never offered`() {
         tracker.onSessionStarted(CARD_ID, ProductType.CARD)
         tracker.onUserCodeEntered(UserCodeType.Passcode, CARD_ID, ACCESS_CODE)
@@ -136,6 +162,21 @@ internal class AccessCodeSaveTrackerTest {
         disabledTracker.onUserCodeEntered(UserCodeType.AccessCode, CARD_ID, ACCESS_CODE)
 
         assertNull(disabledTracker.takeOnSessionSucceeded())
+    }
+
+    @Test
+    fun `restored access code without a card id is not offered`() {
+        tracker.onSessionStarted(CARD_ID, ProductType.CARD)
+
+        assertNull(tracker.onAccessCodeRestored(cardId = null, accessCode = ACCESS_CODE))
+    }
+
+    @Test
+    fun `disabled tracker does not offer a restored access code`() {
+        val disabledTracker = AccessCodeSaveTracker(isEnabled = false)
+        disabledTracker.onSessionStarted(CARD_ID, ProductType.CARD)
+
+        assertNull(disabledTracker.onAccessCodeRestored(CARD_ID, ACCESS_CODE))
     }
 
     private companion object {
