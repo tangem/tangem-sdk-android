@@ -1107,6 +1107,7 @@ class CardSession(
         val formattedCardId = cardId?.let {
             CardIdFormatter(environment.config.cardIdDisplayFormat).getFormattedCardId(it)
         }
+        viewDelegate.onUserCodeRequested(type = type, cardId = cardId)
         viewDelegate.requestUserCode(
             type = type,
             isFirstAttempt = isFirstAttempt,

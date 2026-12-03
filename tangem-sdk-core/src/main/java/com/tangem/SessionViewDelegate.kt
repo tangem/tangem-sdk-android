@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
  *
  * Its default implementation, DefaultCardManagerDelegate, is in our tangem-sdk module.
  */
+@Suppress("TooManyFunctions")
 interface SessionViewDelegate {
 
     val viewVisibility: StateFlow<Boolean>
@@ -74,6 +75,9 @@ interface SessionViewDelegate {
         cardId: String?,
         callback: CompletionCallback<String>,
     )
+
+    /** Called right before [requestUserCode], with [cardId] not formatted for display. */
+    fun onUserCodeRequested(type: UserCodeType, cardId: String?) {}
 
     /**
      * Called when the user has entered a code requested by [requestUserCode]. [cardId] is not formatted for display.

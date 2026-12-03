@@ -101,6 +101,7 @@ class DependencyContainer(context: Context) {
      * [DefaultSessionViewDelegate], allowing the singleton [TangemSdk] to show dialogs
      * on whichever activity is currently active.
      */
+    @Suppress("TooManyFunctions")
     private class ProxySessionViewDelegate : SessionViewDelegate {
 
         var delegate: SessionViewDelegate? = null
@@ -157,6 +158,10 @@ class DependencyContainer(context: Context) {
             callback: CompletionCallback<String>,
         ) {
             delegate?.requestUserCode(type, isFirstAttempt, showForgotButton, cardId, callback)
+        }
+
+        override fun onUserCodeRequested(type: UserCodeType, cardId: String?) {
+            delegate?.onUserCodeRequested(type, cardId)
         }
 
         override fun onUserCodeEntered(type: UserCodeType, cardId: String?, code: String) {

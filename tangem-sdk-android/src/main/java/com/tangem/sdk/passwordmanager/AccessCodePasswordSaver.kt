@@ -4,6 +4,10 @@ import android.app.Activity
 import android.content.Context
 import androidx.credentials.CreatePasswordRequest
 import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetCredentialResponse
+import androidx.credentials.GetPasswordOption
+import androidx.credentials.PasswordCredential
 import androidx.credentials.exceptions.CreateCredentialCancellationException
 import com.tangem.Log
 import com.tangem.common.core.ProductType
@@ -50,9 +54,24 @@ class AccessCodePasswordSaver internal constructor(
         }
     }
 
-    private fun username(save: AccessCodeSave): String {
-        val product = if (save.productType == ProductType.RING) "Tangem Ring" else "Tangem"
-        return "$product ••${save.cardId.takeLast(CARD_ID_DIGITS)}"
+    /** Asks the password manager only for the entries of the card, whether it was saved as a card or a ring. */
+    internal fun savedCodeRequest(cardId: String): GetCredentialRequest {
+        val usernames = setOf(username(cardId, ProductType.CARD), username(cardId, ProductType.RING))
+        return GetCredentialRequest(listOf(GetPasswordOption(allowedUserIds = usernames)))
+    }
+
+    internal fun savedCode(response: GetCredentialResponse): String? =
+        (response.credential as? PasswordCredential)?.password
+
+    internal fun markOffered(cardId: String) {
+        offers.markOffered(cardId)
+    }
+
+    private fun username(save: AccessCodeSave): String = username(save.cardId, save.productType)
+
+    private fun username(cardId: String, productType: ProductType): String {
+        val product = if (productType == ProductType.RING) "Tangem Ring" else "Tangem"
+        return "$product ••${cardId.takeLast(CARD_ID_DIGITS)}"
     }
 
     private companion object {
