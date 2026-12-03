@@ -1116,6 +1116,7 @@ class CardSession(
             when (result) {
                 is CompletionResult.Success -> {
                     Log.session { "requestUserCode: Success" }
+                    viewDelegate.onUserCodeEntered(type = type, cardId = cardId, code = result.data)
                     updateEnvironment(type, result.data)
                     callback(CompletionResult.Success(Unit))
                 }
