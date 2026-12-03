@@ -9,12 +9,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import com.tangem.Log
 import com.tangem.common.core.ProductType
+import com.tangem.sdk.nfc.NfcManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Offers to save an access code to the device password manager through the system Credential Manager sheet,
@@ -26,11 +28,19 @@ import kotlinx.coroutines.selects.select
 class AccessCodePasswordSaver internal constructor(
     private val credentialManager: CredentialManager,
     private val offers: AccessCodeSaveOffers,
+    private val awaitCardRemoved: suspend () -> Unit,
 ) {
 
-    constructor(context: Context) : this(
-        CredentialManager.create(context),
-        SharedPreferencesAccessCodeSaveOffers(context),
+    constructor(context: Context) : this(context, nfcManager = null)
+
+    /**
+     * With [nfcManager] the sheet is shown once the card has left the phone: the sheet pauses the app, NFC reader
+     * mode goes off and the system opens a card left at the phone in another app on top of the sheet.
+     */
+    constructor(context: Context, nfcManager: NfcManager?) : this(
+        credentialManager = CredentialManager.create(context),
+        offers = SharedPreferencesAccessCodeSaveOffers(context),
+        awaitCardRemoved = { nfcManager?.awaitTagRemoved() },
     )
 
     suspend fun offerToSave(activity: Activity, cardId: String, productType: ProductType, accessCode: String) {
@@ -42,6 +52,9 @@ class AccessCodePasswordSaver internal constructor(
         if (!save.isNewCode && offers.wasOffered(save.cardId)) return
         // a declined offer counts too: the user is not asked again for a code they entered
         offers.markOffered(save.cardId)
+        // if the card is held longer, the sheet is shown anyway: a covered sheet does not block the flow
+        withTimeoutOrNull(CARD_REMOVAL_TIMEOUT_MS) { awaitCardRemoved() }
+            ?: Log.view { "The card is still at the phone, offering to save the access code anyway" }
         try {
             createUnlessSheetLost(activity, CreatePasswordRequest(id = username(save), password = save.accessCode))
         } catch (e: CreateCredentialCancellationException) {
@@ -91,5 +104,6 @@ class AccessCodePasswordSaver internal constructor(
     private companion object {
         const val CARD_ID_DIGITS = 4
         const val SHEET_ANSWER_GRACE_MS = 1_000L
+        const val CARD_REMOVAL_TIMEOUT_MS = 30_000L
     }
 }

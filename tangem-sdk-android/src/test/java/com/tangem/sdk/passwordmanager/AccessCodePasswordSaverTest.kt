@@ -31,7 +31,7 @@ internal class AccessCodePasswordSaverTest {
     private val credentialManager: CredentialManager = mockk()
     private val activity: Activity = mockk()
     private val offers = InMemoryAccessCodeSaveOffers()
-    private val saver = AccessCodePasswordSaver(credentialManager, offers)
+    private val saver = AccessCodePasswordSaver(credentialManager, offers, awaitCardRemoved = {})
 
     @Test
     fun `card code is saved under the card`() = runTest {
@@ -172,6 +172,34 @@ internal class AccessCodePasswordSaverTest {
         assertTrue(isAnswered)
     }
 
+    @Test
+    fun `sheet is shown only after the card leaves the phone`() = runTest {
+        val cardRemoved = CompletableDeferred<Unit>()
+        val saver = AccessCodePasswordSaver(credentialManager, offers, awaitCardRemoved = { cardRemoved.await() })
+        coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } returns mockk()
+        val offer = launch { saver.offerToSave(activity, save(ProductType.CARD)) }
+        runCurrent()
+
+        coVerify(exactly = 0) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
+        cardRemoved.complete(Unit)
+        runCurrent()
+
+        coVerify(exactly = 1) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
+        assertTrue(offer.isCompleted)
+    }
+
+    @Test
+    fun `sheet is shown anyway when the card stays at the phone`() = runTest {
+        val saver = AccessCodePasswordSaver(credentialManager, offers, awaitCardRemoved = { awaitCancellation() })
+        coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } returns mockk()
+        val offer = launch { saver.offerToSave(activity, save(ProductType.CARD)) }
+
+        advanceTimeBy(CARD_REMOVAL_TIMEOUT_MS + 1)
+
+        coVerify(exactly = 1) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
+        assertTrue(offer.isCompleted)
+    }
+
     private fun resumedActivity(): Pair<Activity, LifecycleRegistry> {
         val activity = mockk<Activity>(moreInterfaces = arrayOf(LifecycleOwner::class))
         val lifecycle = LifecycleRegistry.createUnsafe(activity as LifecycleOwner)
@@ -214,6 +242,7 @@ internal class AccessCodePasswordSaverTest {
 
     private companion object {
         const val SHEET_ANSWER_GRACE_MS = 1_000L
+        const val CARD_REMOVAL_TIMEOUT_MS = 30_000L
         const val CARD_ID = "AC01000000000042"
         const val ACCESS_CODE = "Str0ng code"
     }

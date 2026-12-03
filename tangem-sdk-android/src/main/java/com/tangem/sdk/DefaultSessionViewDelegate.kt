@@ -59,7 +59,7 @@ class DefaultSessionViewDelegate(
     private var stoppedBySession: Boolean = false
 
     private val accessCodeSaveTracker = AccessCodeSaveTracker(isEnabled = featureToggles.isNewUserCodeUiEnabled)
-    private val accessCodePasswordSaver by lazy { AccessCodePasswordSaver(activity) }
+    private val accessCodePasswordSaver by lazy { AccessCodePasswordSaver(activity, nfcManager) }
 
     override suspend fun onSessionStarted(
         cardId: String?,

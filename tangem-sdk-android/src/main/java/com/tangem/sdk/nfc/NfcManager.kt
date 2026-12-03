@@ -12,8 +12,13 @@ import android.os.Bundle
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.tangem.Log
+import com.tangem.common.apdu.Apdu
 import com.tangem.common.extensions.VoidCallback
 import com.tangem.common.nfc.ReadingActiveListener
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.io.IOException
 
 /**
  * Helps use NFC, leveraging Android NFC functionality.
@@ -50,6 +55,12 @@ class NfcManager : NfcAdapter.ReaderCallback, ReadingActiveListener, DefaultLife
     private var isReaderModeEnabled: Boolean = false
     private var isActivityResumed: Boolean = false
 
+    @Volatile
+    private var lastTag: Tag? = null
+
+    @Volatile
+    private var isAwaitingTagRemoval: Boolean = false
+
     // Survives pause/resume and adapter restarts: a host that turned reader mode off (e.g. while the camera
     // scans a QR code) must get it back only by asking.
     private var isForceDisabled: Boolean = false
@@ -67,8 +78,73 @@ class NfcManager : NfcAdapter.ReaderCallback, ReadingActiveListener, DefaultLife
 
     override fun onTagDiscovered(tag: Tag?) {
         Log.info { "NFC tag is discovered readingIsActive $readingIsActive" }
+        lastTag = tag
         onTagDiscoveredListeners.forEach { it.invoke() }
-        if (readingIsActive) reader.onTagDiscovered(tag) else ignoreTag(tag)
+        when {
+            readingIsActive -> reader.onTagDiscovered(tag)
+            // an ignored card is powered off and found again, which is no longer a sign that it is still here
+            isAwaitingTagRemoval -> Unit
+            else -> ignoreTag(tag)
+        }
+    }
+
+    /**
+     * Suspends until the last discovered card leaves the phone, or until a new session starts.
+     *
+     * The card is asked to select the Tangem applet until it stops answering. Android has no reliable callback for
+     * this: [NfcAdapter.ignore] reports the removal while a Tangem card is still at the phone, because the card
+     * answers with a new UID every time it is powered.
+     */
+    suspend fun awaitTagRemoved() {
+        isAwaitingTagRemoval = true
+        Log.nfc { "Waiting for the NFC tag to be removed" }
+        try {
+            withContext(Dispatchers.IO) {
+                while (!readingIsActive && isTagAtPhone()) delay(TAG_PROBE_INTERVAL_MS)
+            }
+        } finally {
+            isAwaitingTagRemoval = false
+        }
+        Log.nfc { "NFC tag is removed" }
+    }
+
+    private suspend fun isTagAtPhone(): Boolean {
+        val tag = lastTag ?: return false
+        if (tag.answers()) return true
+        // a card that has just been powered again is discovered as a new tag
+        delay(TAG_REDISCOVERY_MS)
+        return lastTag !== tag
+    }
+
+    @Suppress("SwallowedException")
+    private fun Tag.answers(): Boolean {
+        val isoDep = IsoDep.get(this) ?: return false
+        return try {
+            isoDep.probe()
+            true
+        } catch (e: IOException) {
+            Log.nfc { "NFC tag does not answer: ${e.javaClass.simpleName}" }
+            false
+        } catch (e: RuntimeException) {
+            // a tag object of a card that has left is out of date
+            Log.nfc { "NFC tag does not answer: ${e.javaClass.simpleName}" }
+            false
+        }
+    }
+
+    // The session leaves the card connected, and connecting it again fails as if the card had left. A new IsoDep of
+    // the same tag goes over that connection, so it connects only if the tag has no connection.
+    @Suppress("SwallowedException")
+    private fun IsoDep.probe() {
+        try {
+            // the session sets a long timeout for slow commands: a card that has left would block the probe for it
+            timeout = TAG_PROBE_TIMEOUT_MS
+            transceive(TAG_PROBE_APDU)
+        } catch (e: IllegalStateException) {
+            connect()
+            timeout = TAG_PROBE_TIMEOUT_MS
+            transceive(TAG_PROBE_APDU)
+        }
     }
 
     fun addTagDiscoveredListener(listener: VoidCallback) {
@@ -197,6 +273,10 @@ class NfcManager : NfcAdapter.ReaderCallback, ReadingActiveListener, DefaultLife
             NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS
 
         const val IGNORE_DEBOUNCE_MS = 1_500
+        const val TAG_PROBE_INTERVAL_MS = 300L
+        const val TAG_REDISCOVERY_MS = 300L
+        const val TAG_PROBE_TIMEOUT_MS = 300
+        val TAG_PROBE_APDU = Apdu.build(Apdu.SELECT, Apdu.TANGEM_WALLET_AID)
         private const val DELAY_BEFORE_ENABLE = 300L
     }
 }
