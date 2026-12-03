@@ -28,7 +28,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class AccessCodePasswordSaver internal constructor(
     private val credentialManager: CredentialManager,
     private val offers: AccessCodeSaveOffers,
-    private val awaitCardRemoved: suspend () -> Unit,
+    private val awaitCardRemoved: suspend () -> Boolean,
 ) {
 
     constructor(context: Context) : this(context, nfcManager = null)
@@ -40,7 +40,7 @@ class AccessCodePasswordSaver internal constructor(
     constructor(context: Context, nfcManager: NfcManager?) : this(
         credentialManager = CredentialManager.create(context),
         offers = SharedPreferencesAccessCodeSaveOffers(context),
-        awaitCardRemoved = { nfcManager?.awaitTagRemoved() },
+        awaitCardRemoved = { nfcManager?.awaitTagRemoved() ?: true },
     )
 
     suspend fun offerToSave(activity: Activity, cardId: String, productType: ProductType, accessCode: String) {
@@ -50,11 +50,18 @@ class AccessCodePasswordSaver internal constructor(
     @Suppress("TooGenericExceptionCaught")
     internal suspend fun offerToSave(activity: Activity, save: AccessCodeSave) {
         if (!save.isNewCode && offers.wasOffered(save.cardId)) return
+        // if the card is held longer, the sheet is shown anyway: a covered sheet does not block the flow
+        when (withTimeoutOrNull(CARD_REMOVAL_TIMEOUT_MS) { awaitCardRemoved() }) {
+            null -> Log.view { "The card is still at the phone, offering to save the access code anyway" }
+            // the sheet would pause the app in the middle of the session and turn NFC reader mode off
+            false -> {
+                Log.view { "A new session has started, saving the access code is not offered" }
+                return
+            }
+            true -> Unit
+        }
         // a declined offer counts too: the user is not asked again for a code they entered
         offers.markOffered(save.cardId)
-        // if the card is held longer, the sheet is shown anyway: a covered sheet does not block the flow
-        withTimeoutOrNull(CARD_REMOVAL_TIMEOUT_MS) { awaitCardRemoved() }
-            ?: Log.view { "The card is still at the phone, offering to save the access code anyway" }
         try {
             createUnlessSheetLost(activity, CreatePasswordRequest(id = username(save), password = save.accessCode))
         } catch (e: CreateCredentialCancellationException) {

@@ -89,13 +89,14 @@ class NfcManager : NfcAdapter.ReaderCallback, ReadingActiveListener, DefaultLife
     }
 
     /**
-     * Suspends until the last discovered card leaves the phone, or until a new session starts.
+     * Suspends until the last discovered card leaves the phone or a new session starts, and tells which came first:
+     * `true` if the card has left.
      *
      * The card is asked to select the Tangem applet until it stops answering. Android has no reliable callback for
      * this: [NfcAdapter.ignore] reports the removal while a Tangem card is still at the phone, because the card
      * answers with a new UID every time it is powered.
      */
-    suspend fun awaitTagRemoved() {
+    suspend fun awaitTagRemoved(): Boolean {
         isAwaitingTagRemoval = true
         Log.nfc { "Waiting for the NFC tag to be removed" }
         try {
@@ -104,8 +105,11 @@ class NfcManager : NfcAdapter.ReaderCallback, ReadingActiveListener, DefaultLife
             }
         } finally {
             isAwaitingTagRemoval = false
+            lastTag = null
         }
-        Log.nfc { "NFC tag is removed" }
+        val isRemoved = !readingIsActive
+        Log.nfc { if (isRemoved) "NFC tag is removed" else "NFC session has started before the tag was removed" }
+        return isRemoved
     }
 
     private suspend fun isTagAtPhone(): Boolean {

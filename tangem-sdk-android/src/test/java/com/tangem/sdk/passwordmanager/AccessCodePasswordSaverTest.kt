@@ -31,7 +31,7 @@ internal class AccessCodePasswordSaverTest {
     private val credentialManager: CredentialManager = mockk()
     private val activity: Activity = mockk()
     private val offers = InMemoryAccessCodeSaveOffers()
-    private val saver = AccessCodePasswordSaver(credentialManager, offers, awaitCardRemoved = {})
+    private val saver = AccessCodePasswordSaver(credentialManager, offers, awaitCardRemoved = { true })
 
     @Test
     fun `card code is saved under the card`() = runTest {
@@ -175,7 +175,14 @@ internal class AccessCodePasswordSaverTest {
     @Test
     fun `sheet is shown only after the card leaves the phone`() = runTest {
         val cardRemoved = CompletableDeferred<Unit>()
-        val saver = AccessCodePasswordSaver(credentialManager, offers, awaitCardRemoved = { cardRemoved.await() })
+        val saver = AccessCodePasswordSaver(
+            credentialManager,
+            offers,
+            awaitCardRemoved = {
+                cardRemoved.await()
+                true
+            },
+        )
         coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } returns mockk()
         val offer = launch { saver.offerToSave(activity, save(ProductType.CARD)) }
         runCurrent()
@@ -198,6 +205,28 @@ internal class AccessCodePasswordSaverTest {
 
         coVerify(exactly = 1) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
         assertTrue(offer.isCompleted)
+    }
+
+    @Test
+    fun `sheet is not shown when a new session starts before the card leaves the phone`() = runTest {
+        val saver = AccessCodePasswordSaver(credentialManager, offers, awaitCardRemoved = { false })
+
+        saver.offerToSave(activity, save(ProductType.CARD))
+
+        coVerify(exactly = 0) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
+    }
+
+    @Test
+    fun `entered code not offered because of a new session is offered next time`() = runTest {
+        var isCardRemoved = false
+        val saver = AccessCodePasswordSaver(credentialManager, offers, awaitCardRemoved = { isCardRemoved })
+        coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } returns mockk()
+        saver.offerToSave(activity, save(ProductType.CARD, isNewCode = false))
+
+        isCardRemoved = true
+        saver.offerToSave(activity, save(ProductType.CARD, isNewCode = false))
+
+        coVerify(exactly = 1) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
     }
 
     private fun resumedActivity(): Pair<Activity, LifecycleRegistry> {
