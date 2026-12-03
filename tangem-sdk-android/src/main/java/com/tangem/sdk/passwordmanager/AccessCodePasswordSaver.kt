@@ -25,9 +25,13 @@ import kotlinx.coroutines.selects.select
  */
 class AccessCodePasswordSaver internal constructor(
     private val credentialManager: CredentialManager,
+    private val offers: AccessCodeSaveOffers,
 ) {
 
-    constructor(context: Context) : this(CredentialManager.create(context))
+    constructor(context: Context) : this(
+        CredentialManager.create(context),
+        SharedPreferencesAccessCodeSaveOffers(context),
+    )
 
     suspend fun offerToSave(activity: Activity, cardId: String, productType: ProductType, accessCode: String) {
         offerToSave(activity, AccessCodeSave(cardId = cardId, productType = productType, accessCode = accessCode))
@@ -35,6 +39,9 @@ class AccessCodePasswordSaver internal constructor(
 
     @Suppress("TooGenericExceptionCaught")
     internal suspend fun offerToSave(activity: Activity, save: AccessCodeSave) {
+        if (!save.isNewCode && offers.wasOffered(save.cardId)) return
+        // a declined offer counts too: the user is not asked again for a code they entered
+        offers.markOffered(save.cardId)
         try {
             createUnlessSheetLost(activity, CreatePasswordRequest(id = username(save), password = save.accessCode))
         } catch (e: CreateCredentialCancellationException) {
