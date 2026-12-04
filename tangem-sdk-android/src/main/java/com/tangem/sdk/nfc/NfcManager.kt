@@ -27,6 +27,7 @@ import java.io.IOException
  */
 class NfcManager : NfcAdapter.ReaderCallback, ReadingActiveListener, DefaultLifecycleObserver {
 
+    @Volatile
     override var readingIsActive: Boolean = false
         set(value) {
             Log.nfc { "set readingIsActive $value" }
@@ -105,10 +106,16 @@ class NfcManager : NfcAdapter.ReaderCallback, ReadingActiveListener, DefaultLife
             }
         } finally {
             isAwaitingTagRemoval = false
-            lastTag = null
         }
         val isRemoved = !readingIsActive
-        Log.nfc { if (isRemoved) "NFC tag is removed" else "NFC session has started before the tag was removed" }
+        if (isRemoved) {
+            Log.nfc { "NFC tag is removed" }
+            lastTag = null
+        } else {
+            Log.nfc { "NFC session has started before the tag was removed" }
+            // the probes keep the card powered, so it is not discovered again for the new session until it is reset
+            lastTag?.let(::ignoreTag)
+        }
         return isRemoved
     }
 

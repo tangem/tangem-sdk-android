@@ -6,8 +6,14 @@ import com.tangem.common.apdu.CommandApdu
 import com.tangem.common.apdu.StatusWord
 import com.tangem.common.core.TagType
 import com.tangem.common.core.TangemSdkError
+import com.tangem.common.nfc.ReadingActiveListener
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -15,7 +21,7 @@ import org.junit.Test
 import java.io.IOException
 
 /**
- * Unit tests for [NfcReader.transceiveApdu] error handling.
+ * Unit tests for [NfcReader] session state and [NfcReader.transceiveApdu] error handling.
  *
  * Every failure of `IsoDep.transceive` must resume the suspended caller — a swallowed callback
  * hangs [com.tangem.common.core.CardSession.send] forever ([REDACTED_TASK_KEY]: infinite loader after
@@ -86,6 +92,21 @@ internal class NfcReaderTest {
         val result = runBlocking { reader.transceiveApdu(apdu) }
 
         assertEquals(StatusWord.ProcessCompleted, (result as CompletionResult.Success).data.statusWord)
+    }
+
+    @Test
+    fun `stopped session is no longer reading even when its scope is cancelled at once`() {
+        val listener = mockk<ReadingActiveListener>(relaxed = true)
+        val scope = CoroutineScope(Dispatchers.Unconfined + Job())
+        val reader = NfcReader().apply {
+            this.listener = listener
+            this.scope = scope
+        }
+        scope.cancel()
+
+        reader.stopSession()
+
+        verify { listener.readingIsActive = false }
     }
 
     private fun readerWithTransceive(onTransceive: (ByteArray) -> ByteArray): NfcReader {
