@@ -8,6 +8,7 @@ import androidx.credentials.PendingGetCredentialRequest
 import androidx.lifecycle.lifecycleScope
 import com.tangem.common.CardIdFormatter
 import com.tangem.common.UserCodeType
+import com.tangem.common.card.Card
 import com.tangem.common.core.CardIdDisplayFormat
 import com.tangem.common.CompletionResult
 import com.tangem.common.core.CompletionCallback
@@ -124,6 +125,11 @@ class DefaultSessionViewDelegate(
             onDialogHidden()
             accessCodeSave?.let { offerToSaveAccessCode(it, cardIdDisplayFormat) }
         }
+    }
+
+    override fun onCardRead(card: Card) {
+        val isRing = sdkConfig.isRingBatchId?.invoke(card.batchId) ?: return
+        accessCodeSaveTracker.onDeviceRead(if (isRing) ProductType.RING else ProductType.CARD)
     }
 
     override fun onSecurityDelay(ms: Int, totalDurationSeconds: Int, productType: ProductType) {

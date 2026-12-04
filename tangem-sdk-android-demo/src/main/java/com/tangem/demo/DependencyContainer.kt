@@ -13,6 +13,7 @@ import com.tangem.common.core.CompletionCallback
 import com.tangem.common.core.Config
 import com.tangem.common.core.ProductType
 import com.tangem.common.core.TangemError
+import com.tangem.common.card.Card
 import com.tangem.common.card.EllipticCurve
 import com.tangem.common.card.FirmwareVersion
 import com.tangem.common.extensions.VoidCallback
@@ -158,6 +159,10 @@ class DependencyContainer(context: Context) {
             callback: CompletionCallback<String>,
         ) {
             delegate?.requestUserCode(type, isFirstAttempt, showForgotButton, cardId, callback)
+        }
+
+        override fun onCardRead(card: Card) {
+            delegate?.onCardRead(card)
         }
 
         override fun onUserCodeRequested(type: UserCodeType, cardId: String?) {

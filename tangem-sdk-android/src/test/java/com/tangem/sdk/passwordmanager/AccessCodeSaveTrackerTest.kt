@@ -21,6 +21,30 @@ internal class AccessCodeSaveTrackerTest {
     }
 
     @Test
+    fun `access code is named by the device read in the session`() {
+        tracker.onSessionStarted(CARD_ID, ProductType.ANY)
+        tracker.onDeviceRead(ProductType.RING)
+        tracker.onUserCodeEntered(UserCodeType.AccessCode, CARD_ID, ACCESS_CODE)
+
+        val save = tracker.takeOnSessionSucceeded()
+
+        assertEquals(AccessCodeSave(CARD_ID, ProductType.RING, ACCESS_CODE, isNewCode = false), save)
+    }
+
+    @Test
+    fun `device read in the previous session does not name the code of the next one`() {
+        tracker.onSessionStarted(CARD_ID, ProductType.ANY)
+        tracker.onDeviceRead(ProductType.RING)
+        tracker.onSessionFailed()
+        tracker.onSessionStarted(CARD_ID, ProductType.CARD)
+        tracker.onUserCodeChanged(UserCodeType.AccessCode, ACCESS_CODE)
+
+        val save = tracker.takeOnSessionSucceeded()
+
+        assertEquals(AccessCodeSave(CARD_ID, ProductType.CARD, ACCESS_CODE), save)
+    }
+
+    @Test
     fun `access code is offered only once`() {
         tracker.onSessionStarted(CARD_ID, ProductType.CARD)
         tracker.onUserCodeChanged(UserCodeType.AccessCode, ACCESS_CODE)
