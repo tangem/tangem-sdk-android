@@ -87,6 +87,13 @@ class Config(
      * Enables 4-card backup (1 primary + 3 backup cards) for COS v8+
      */
     var extendedBackup: Boolean = false,
+
+    /**
+     * Tells a ring by its batch ID. If set, an access code saved to the password manager is named by the device read
+     * in the session, which a session started for another device or for none, e.g. the first scan, cannot know.
+     * Otherwise it is named by [productType].
+     */
+    var isRingBatchId: ((batchId: String) -> Boolean)? = null,
 ) {
 
     fun setupForProduct(type: ProductType) {

@@ -41,6 +41,10 @@ internal class AccessCodeSaveTracker(private val isEnabled: Boolean) {
         this.productType = productType
     }
 
+    fun onDeviceRead(productType: ProductType) {
+        this.productType = productType
+    }
+
     fun onUserCodeChanged(type: UserCodeType, code: String) {
         if (isEnabled && type == UserCodeType.AccessCode) newAccessCode = code
     }
