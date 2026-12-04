@@ -61,7 +61,7 @@ class DefaultSessionViewDelegate(
     private var stoppedBySession: Boolean = false
 
     private val accessCodeSaveTracker = AccessCodeSaveTracker(isEnabled = featureToggles.isNewUserCodeUiEnabled)
-    private val accessCodePasswordSaver by lazy { AccessCodePasswordSaver(activity) }
+    private val accessCodePasswordSaver by lazy { AccessCodePasswordSaver(activity, nfcManager) }
 
     @Volatile
     private var requestedCardId: String? = null
