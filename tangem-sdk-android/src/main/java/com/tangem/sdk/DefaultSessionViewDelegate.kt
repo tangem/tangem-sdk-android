@@ -8,7 +8,6 @@ import androidx.credentials.PendingGetCredentialRequest
 import androidx.lifecycle.lifecycleScope
 import com.tangem.common.CardIdFormatter
 import com.tangem.common.UserCodeType
-import com.tangem.common.core.CardIdDisplayFormat
 import com.tangem.common.CompletionResult
 import com.tangem.common.core.CompletionCallback
 import com.tangem.common.core.Config
@@ -285,7 +284,8 @@ class DefaultSessionViewDelegate(
         val isSuggested = featureToggles.isNewUserCodeUiEnabled && type == UserCodeType.AccessCode && isFirstAttempt
         if (!isSuggested || cardId == null) return null
 
-        return PendingGetCredentialRequest(accessCodePasswordSaver.savedCodeRequest(cardId)) { response ->
+        val request = accessCodePasswordSaver.savedCodeRequest(cardId, sdkConfig.cardIdDisplayFormat)
+        return PendingGetCredentialRequest(request) { response ->
             val code = accessCodePasswordSaver.savedCode(response) ?: return@PendingGetCredentialRequest
             codeFromPasswordManager = code
             dialog.submitSavedAccessCode(code)
@@ -293,7 +293,8 @@ class DefaultSessionViewDelegate(
     }
 
     private fun offerToSaveAccessCode(save: AccessCodeSave) {
-        activity.lifecycleScope.launch { accessCodePasswordSaver.offerToSave(activity, save) }
+        val cardIdDisplayFormat = sdkConfig.cardIdDisplayFormat
+        activity.lifecycleScope.launch { accessCodePasswordSaver.offerToSave(activity, save, cardIdDisplayFormat) }
     }
 
     private fun onDialogShown() {
@@ -369,19 +370,10 @@ class DefaultSessionViewDelegate(
         return formatter.getFormattedCardId(cardId)
     }
 
-    private fun formatCardIdSuffix(cardId: String?): String? {
-        cardId ?: return null
-
-        val suffixFormat = when (sdkConfig.cardIdDisplayFormat) {
-            CardIdDisplayFormat.None -> return null
-            is CardIdDisplayFormat.LastLuhn -> CardIdDisplayFormat.LastLuhn(CARD_ID_SUFFIX_LENGTH)
-            else -> CardIdDisplayFormat.Last(CARD_ID_SUFFIX_LENGTH)
-        }
-        return CardIdFormatter(suffixFormat).getFormattedCardId(cardId)
-    }
+    private fun formatCardIdSuffix(cardId: String?): String? =
+        cardId?.let { formatCardIdSuffix(it, sdkConfig.cardIdDisplayFormat) }
 
     companion object {
         private const val DIALOG_NFC_DELAY = 800L
-        private const val CARD_ID_SUFFIX_LENGTH = 4
     }
 }

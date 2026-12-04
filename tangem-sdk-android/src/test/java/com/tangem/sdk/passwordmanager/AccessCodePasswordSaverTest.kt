@@ -13,6 +13,7 @@ import androidx.credentials.exceptions.CreateCredentialNoCreateOptionException
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import com.tangem.common.core.CardIdDisplayFormat
 import com.tangem.common.core.ProductType
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -49,11 +50,26 @@ internal class AccessCodePasswordSaverTest {
     }
 
     @Test
+    fun `entry name has the digits the screen shows for a number with a check digit`() = runTest {
+        assertEquals("Tangem ••0004", savedUsername(ProductType.CARD, CardIdDisplayFormat.LastLuhn(numbers = 4)))
+    }
+
+    @Test
+    fun `card whose number is not shown is saved without digits`() = runTest {
+        assertEquals("Tangem Card", savedUsername(ProductType.CARD, CardIdDisplayFormat.None))
+    }
+
+    @Test
+    fun `ring whose number is not shown is saved without digits`() = runTest {
+        assertEquals("Tangem Ring", savedUsername(ProductType.RING, CardIdDisplayFormat.None))
+    }
+
+    @Test
     fun `the access code is the saved password`() = runTest {
         val request = slot<CreateCredentialRequest>()
         coEvery { credentialManager.createCredential(activity, capture(request)) } returns mockk()
 
-        saver.offerToSave(activity, save(ProductType.CARD))
+        saver.offer(activity, save(ProductType.CARD))
 
         assertEquals(ACCESS_CODE, (request.captured as CreatePasswordRequest).password)
     }
@@ -99,7 +115,7 @@ internal class AccessCodePasswordSaverTest {
     fun `entered code is offered for a card that has not been offered yet`() = runTest {
         coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } returns mockk()
 
-        saver.offerToSave(activity, save(ProductType.CARD, isNewCode = false))
+        saver.offer(activity, save(ProductType.CARD, isNewCode = false))
 
         coVerify(exactly = 1) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
     }
@@ -109,9 +125,9 @@ internal class AccessCodePasswordSaverTest {
         coEvery {
             credentialManager.createCredential(any(), any<CreateCredentialRequest>())
         } throws CreateCredentialCancellationException()
-        saver.offerToSave(activity, save(ProductType.CARD, isNewCode = false))
+        saver.offer(activity, save(ProductType.CARD, isNewCode = false))
 
-        saver.offerToSave(activity, save(ProductType.CARD, isNewCode = false))
+        saver.offer(activity, save(ProductType.CARD, isNewCode = false))
 
         coVerify(exactly = 1) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
     }
@@ -121,7 +137,7 @@ internal class AccessCodePasswordSaverTest {
         coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } returns mockk()
         saver.offerToSave(activity, cardId = CARD_ID, productType = ProductType.CARD, accessCode = ACCESS_CODE)
 
-        saver.offerToSave(activity, save(ProductType.CARD, isNewCode = false))
+        saver.offer(activity, save(ProductType.CARD, isNewCode = false))
 
         coVerify(exactly = 1) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
     }
@@ -129,19 +145,27 @@ internal class AccessCodePasswordSaverTest {
     @Test
     fun `new code is offered for a card that has been offered before`() = runTest {
         coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } returns mockk()
-        saver.offerToSave(activity, save(ProductType.CARD, isNewCode = false))
+        saver.offer(activity, save(ProductType.CARD, isNewCode = false))
 
-        saver.offerToSave(activity, save(ProductType.CARD, isNewCode = true))
+        saver.offer(activity, save(ProductType.CARD, isNewCode = true))
 
         coVerify(exactly = 2) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
     }
 
     @Test
     fun `saved code is looked up only among the entries of the card`() {
-        val request = saver.savedCodeRequest(CARD_ID)
+        val request = saver.savedCodeRequest(CARD_ID, CardIdDisplayFormat.Full)
 
         val option = request.credentialOptions.single() as GetPasswordOption
         assertEquals(setOf("Tangem ••0042", "Tangem Ring ••0042"), option.allowedUserIds)
+    }
+
+    @Test
+    fun `saved code of a device whose number is not shown is looked up by the names without digits`() {
+        val request = saver.savedCodeRequest(CARD_ID, CardIdDisplayFormat.None)
+
+        val option = request.credentialOptions.single() as GetPasswordOption
+        assertEquals(setOf("Tangem Card", "Tangem Ring"), option.allowedUserIds)
     }
 
     @Test
@@ -164,7 +188,7 @@ internal class AccessCodePasswordSaverTest {
         coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } coAnswers {
             awaitCancellation()
         }
-        val offer = launch { saver.offerToSave(activity, save(ProductType.CARD)) }
+        val offer = launch { saver.offer(activity, save(ProductType.CARD)) }
         runCurrent()
 
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
@@ -185,7 +209,7 @@ internal class AccessCodePasswordSaverTest {
             isAnswered = true
             mockk()
         }
-        val offer = launch { saver.offerToSave(activity, save(ProductType.CARD)) }
+        val offer = launch { saver.offer(activity, save(ProductType.CARD)) }
         runCurrent()
 
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
@@ -211,7 +235,7 @@ internal class AccessCodePasswordSaverTest {
             },
         )
         coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } returns mockk()
-        val offer = launch { saver.offerToSave(activity, save(ProductType.CARD)) }
+        val offer = launch { saver.offer(activity, save(ProductType.CARD)) }
         runCurrent()
 
         coVerify(exactly = 0) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
@@ -226,7 +250,7 @@ internal class AccessCodePasswordSaverTest {
     fun `sheet is shown anyway when the card stays at the phone`() = runTest {
         val saver = AccessCodePasswordSaver(credentialManager, offers, awaitCardRemoved = { awaitCancellation() })
         coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } returns mockk()
-        val offer = launch { saver.offerToSave(activity, save(ProductType.CARD)) }
+        val offer = launch { saver.offer(activity, save(ProductType.CARD)) }
 
         advanceTimeBy(CARD_REMOVAL_TIMEOUT_MS + 1)
 
@@ -238,7 +262,7 @@ internal class AccessCodePasswordSaverTest {
     fun `sheet is not shown when a new session starts before the card leaves the phone`() = runTest {
         val saver = AccessCodePasswordSaver(credentialManager, offers, awaitCardRemoved = { false })
 
-        saver.offerToSave(activity, save(ProductType.CARD))
+        saver.offer(activity, save(ProductType.CARD))
 
         coVerify(exactly = 0) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
     }
@@ -248,10 +272,10 @@ internal class AccessCodePasswordSaverTest {
         var isCardRemoved = false
         val saver = AccessCodePasswordSaver(credentialManager, offers, awaitCardRemoved = { isCardRemoved })
         coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } returns mockk()
-        saver.offerToSave(activity, save(ProductType.CARD, isNewCode = false))
+        saver.offer(activity, save(ProductType.CARD, isNewCode = false))
 
         isCardRemoved = true
-        saver.offerToSave(activity, save(ProductType.CARD, isNewCode = false))
+        saver.offer(activity, save(ProductType.CARD, isNewCode = false))
 
         coVerify(exactly = 1) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
     }
@@ -264,11 +288,14 @@ internal class AccessCodePasswordSaverTest {
         return activity to lifecycle
     }
 
-    private suspend fun savedUsername(productType: ProductType): String {
+    private suspend fun savedUsername(
+        productType: ProductType,
+        cardIdDisplayFormat: CardIdDisplayFormat = CardIdDisplayFormat.Full,
+    ): String {
         val request = slot<CreateCredentialRequest>()
         coEvery { credentialManager.createCredential(activity, capture(request)) } returns mockk()
 
-        saver.offerToSave(activity, save(productType))
+        saver.offerToSave(activity, save(productType), cardIdDisplayFormat)
 
         return (request.captured as CreatePasswordRequest).id
     }
@@ -276,7 +303,11 @@ internal class AccessCodePasswordSaverTest {
     private suspend fun offerFailingWith(error: Exception) {
         coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } throws error
 
-        saver.offerToSave(activity, save(ProductType.CARD))
+        saver.offer(activity, save(ProductType.CARD))
+    }
+
+    private suspend fun AccessCodePasswordSaver.offer(activity: Activity, save: AccessCodeSave) {
+        offerToSave(activity, save, CardIdDisplayFormat.Full)
     }
 
     private fun save(productType: ProductType, isNewCode: Boolean = true) = AccessCodeSave(
