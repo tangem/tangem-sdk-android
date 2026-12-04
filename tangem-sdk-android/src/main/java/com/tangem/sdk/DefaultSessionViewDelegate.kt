@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Build
 import com.tangem.*
 import androidx.activity.ComponentActivity
+import androidx.credentials.PendingGetCredentialRequest
 import androidx.lifecycle.lifecycleScope
 import com.tangem.common.CardIdFormatter
 import com.tangem.common.UserCodeType
@@ -34,6 +35,7 @@ import kotlinx.coroutines.withContext
  * Default implementation of [SessionViewDelegate].
  * If no customisation is required, this is the preferred way to use Tangem SDK.
  */
+@Suppress("TooManyFunctions")
 class DefaultSessionViewDelegate(
     private val nfcManager: NfcManager,
     private val activity: ComponentActivity,
@@ -60,6 +62,12 @@ class DefaultSessionViewDelegate(
 
     private val accessCodeSaveTracker = AccessCodeSaveTracker(isEnabled = featureToggles.isNewUserCodeUiEnabled)
     private val accessCodePasswordSaver by lazy { AccessCodePasswordSaver(activity, nfcManager) }
+
+    @Volatile
+    private var requestedCardId: String? = null
+
+    @Volatile
+    private var codeFromPasswordManager: String? = null
 
     override suspend fun onSessionStarted(
         cardId: String?,
@@ -168,13 +176,25 @@ class DefaultSessionViewDelegate(
                     cardId = cardId,
                     cardIdSuffix = formatCardIdSuffix(cardId),
                     callback = callback,
+                    savedCodeRequest = savedAccessCodeRequest(type, isFirstAttempt, dialog),
                 ),
                 ::onDialogShown,
             )
         }
     }
 
+    override fun onUserCodeRequested(type: UserCodeType, cardId: String?) {
+        requestedCardId = cardId
+    }
+
     override fun onUserCodeEntered(type: UserCodeType, cardId: String?, code: String) {
+        val isFromPasswordManager = code == codeFromPasswordManager
+        codeFromPasswordManager = null
+        if (isFromPasswordManager && cardId != null) {
+            // the code is already in the password manager, so offering to save it again makes no sense
+            accessCodePasswordSaver.markOffered(cardId)
+            return
+        }
         accessCodeSaveTracker.onUserCodeEntered(type, cardId, code)
     }
 
@@ -248,6 +268,28 @@ class DefaultSessionViewDelegate(
 
     override fun attestationCompletedWithWarnings(positive: VoidCallback) {
         AttestationFailedDialog.completedWithWarnings(activity, positive)
+    }
+
+    /**
+     * The saved code is suggested in the field rather than in a sheet opened right away: a sheet pauses the
+     * activity while the card is still at the phone, NFC reader mode goes off and Android hands the card to
+     * whatever app handles it, ending the session.
+     */
+    private fun savedAccessCodeRequest(
+        type: UserCodeType,
+        isFirstAttempt: Boolean,
+        dialog: NfcSessionDialog,
+    ): PendingGetCredentialRequest? {
+        val cardId = requestedCardId
+        // after a wrong code the user types it: the saved one has just failed
+        val isSuggested = featureToggles.isNewUserCodeUiEnabled && type == UserCodeType.AccessCode && isFirstAttempt
+        if (!isSuggested || cardId == null) return null
+
+        return PendingGetCredentialRequest(accessCodePasswordSaver.savedCodeRequest(cardId)) { response ->
+            val code = accessCodePasswordSaver.savedCode(response) ?: return@PendingGetCredentialRequest
+            codeFromPasswordManager = code
+            dialog.submitSavedAccessCode(code)
+        }
     }
 
     private fun offerToSaveAccessCode(save: AccessCodeSave) {

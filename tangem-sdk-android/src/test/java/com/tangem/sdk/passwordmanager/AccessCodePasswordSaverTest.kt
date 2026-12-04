@@ -3,7 +3,11 @@ package com.tangem.sdk.passwordmanager
 import android.app.Activity
 import androidx.credentials.CreateCredentialRequest
 import androidx.credentials.CreatePasswordRequest
+import androidx.credentials.Credential
 import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialResponse
+import androidx.credentials.GetPasswordOption
+import androidx.credentials.PasswordCredential
 import androidx.credentials.exceptions.CreateCredentialCancellationException
 import androidx.credentials.exceptions.CreateCredentialNoCreateOptionException
 import androidx.lifecycle.Lifecycle
@@ -23,6 +27,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -129,6 +134,28 @@ internal class AccessCodePasswordSaverTest {
         saver.offerToSave(activity, save(ProductType.CARD, isNewCode = true))
 
         coVerify(exactly = 2) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
+    }
+
+    @Test
+    fun `saved code is looked up only among the entries of the card`() {
+        val request = saver.savedCodeRequest(CARD_ID)
+
+        val option = request.credentialOptions.single() as GetPasswordOption
+        assertEquals(setOf("Tangem ••0042", "Tangem Ring ••0042"), option.allowedUserIds)
+    }
+
+    @Test
+    fun `picked password entry gives the saved code`() {
+        val response = GetCredentialResponse(PasswordCredential(id = "Tangem ••0042", password = ACCESS_CODE))
+
+        assertEquals(ACCESS_CODE, saver.savedCode(response))
+    }
+
+    @Test
+    fun `picked entry of another credential type gives nothing`() {
+        val response = GetCredentialResponse(mockk<Credential>())
+
+        assertNull(saver.savedCode(response))
     }
 
     @Test

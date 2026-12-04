@@ -311,6 +311,14 @@ class NfcSessionDialog(
         }
     }
 
+    fun submitSavedAccessCode(code: String) {
+        postUI {
+            // the user may have typed and sent a code while the password manager sheet was open
+            if (currentState !is SessionViewDelegateState.PinRequested) return@postUI
+            pinCodeRequestWidgetV2?.submitSavedCode(code)
+        }
+    }
+
     private fun showPinCodeContainer(show: Boolean) {
         taskContainer.show(!show)
         pinCodeContainer.show(show)

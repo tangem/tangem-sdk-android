@@ -6,7 +6,6 @@ import android.widget.Button
 import android.widget.TextView
 import androidx.core.view.updateLayoutParams
 import androidx.core.widget.doAfterTextChanged
-import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import com.tangem.common.CompletionResult
 import com.tangem.common.UserCodeType
@@ -21,6 +20,7 @@ import com.tangem.sdk.extensions.localizedDescription
 import com.tangem.sdk.extensions.show
 import com.tangem.sdk.extensions.showSoftKeyboard
 import com.tangem.sdk.postUI
+import com.tangem.sdk.ui.common.NoAutofillTextInputEditText
 import com.tangem.sdk.ui.common.setupImeActionDone
 
 class PinCodeRequestWidgetV2(mainView: View) : BaseSessionDelegateStateWidget(mainView) {
@@ -31,7 +31,7 @@ class PinCodeRequestWidgetV2(mainView: View) : BaseSessionDelegateStateWidget(ma
     private val tvTitle = mainView.findViewById<TextView>(R.id.tvTitle)
     private val tvSubtitle = mainView.findViewById<TextView>(R.id.tvSubtitle)
     private val tilPinCode = mainView.findViewById<TextInputLayout>(R.id.tilPinCode)
-    private val etPinCode = mainView.findViewById<TextInputEditText>(R.id.etPinCode)
+    private val etPinCode = mainView.findViewById<NoAutofillTextInputEditText>(R.id.etPinCode)
     private val btnForgotCode = mainView.findViewById<View>(R.id.btnForgotCode)
     private val btnContinue = mainView.findViewById<Button>(R.id.btnContinue)
     private val btnClose = mainView.findViewById<View>(R.id.btnClose)
@@ -65,6 +65,7 @@ class PinCodeRequestWidgetV2(mainView: View) : BaseSessionDelegateStateWidget(ma
         )
 
         etPinCode.setText("")
+        etPinCode.setSavedCodeRequest(params.savedCodeRequest)
         showError(if (params.isFirstAttempt) null else params.type.wrongCodeMessage())
         postUI(msTime = 1000) { etPinCode.showSoftKeyboard() }
 
@@ -77,6 +78,11 @@ class PinCodeRequestWidgetV2(mainView: View) : BaseSessionDelegateStateWidget(ma
             showError(null)
             submit(CompletionResult.Failure(TangemSdkError.UserForgotTheCode()))
         }
+    }
+
+    fun submitSavedCode(code: String) {
+        etPinCode.setText(code)
+        submit(CompletionResult.Success(code))
     }
 
     private fun submit(result: CompletionResult<String>) {
