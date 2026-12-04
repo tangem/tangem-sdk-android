@@ -8,6 +8,7 @@ import androidx.credentials.PendingGetCredentialRequest
 import androidx.lifecycle.lifecycleScope
 import com.tangem.common.CardIdFormatter
 import com.tangem.common.UserCodeType
+import com.tangem.common.core.CardIdDisplayFormat
 import com.tangem.common.CompletionResult
 import com.tangem.common.core.CompletionCallback
 import com.tangem.common.core.Config
@@ -47,7 +48,9 @@ class DefaultSessionViewDelegate(
     override val resetCodesViewDelegate: ResetCodesViewDelegate = AndroidResetCodesViewDelegate(
         activity = activity,
         onAccessCodeRestored = { cardId, accessCode ->
-            accessCodeSaveTracker.onAccessCodeRestored(cardId, accessCode)?.let(::offerToSaveAccessCode)
+            accessCodeSaveTracker.onAccessCodeRestored(cardId, accessCode)?.let { save ->
+                offerToSaveAccessCode(save, sdkConfig.cardIdDisplayFormat)
+            }
         },
     )
 
@@ -109,6 +112,8 @@ class DefaultSessionViewDelegate(
         Log.view { "session stopped" }
         stoppedBySession = true
         val accessCodeSave = accessCodeSaveTracker.takeOnSessionSucceeded()
+        // the app resets the format once the session returns, before the dialog is closed and the save is offered
+        val cardIdDisplayFormat = sdkConfig.cardIdDisplayFormat
         val state = if (accessCodeSave?.isNewCode == true) {
             SessionViewDelegateState.AccessCodeChanged(formatCardIdSuffix(accessCodeSave.cardId))
         } else {
@@ -117,7 +122,7 @@ class DefaultSessionViewDelegate(
         readingDialog?.show(state) {
             onDialogShown()
             onDialogHidden()
-            accessCodeSave?.let(::offerToSaveAccessCode)
+            accessCodeSave?.let { offerToSaveAccessCode(it, cardIdDisplayFormat) }
         }
     }
 
@@ -292,8 +297,7 @@ class DefaultSessionViewDelegate(
         }
     }
 
-    private fun offerToSaveAccessCode(save: AccessCodeSave) {
-        val cardIdDisplayFormat = sdkConfig.cardIdDisplayFormat
+    private fun offerToSaveAccessCode(save: AccessCodeSave, cardIdDisplayFormat: CardIdDisplayFormat) {
         activity.lifecycleScope.launch { accessCodePasswordSaver.offerToSave(activity, save, cardIdDisplayFormat) }
     }
 
