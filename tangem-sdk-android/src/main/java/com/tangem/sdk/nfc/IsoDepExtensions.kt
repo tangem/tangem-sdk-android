@@ -21,5 +21,9 @@ internal fun IsoDep.closeInternal(onError: () -> Unit) {
     } catch (e: IOException) {
         Log.nfc { "closeInternal error $e" }
         onError()
+    } catch (e: SecurityException) {
+        // a tag that has been ignored or has left is out of date
+        Log.nfc { "closeInternal error $e" }
+        onError()
     }
 }

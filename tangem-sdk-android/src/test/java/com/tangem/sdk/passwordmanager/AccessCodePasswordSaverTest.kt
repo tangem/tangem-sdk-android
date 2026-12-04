@@ -6,14 +6,24 @@ import androidx.credentials.CreatePasswordRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.exceptions.CreateCredentialCancellationException
 import androidx.credentials.exceptions.CreateCredentialNoCreateOptionException
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import com.tangem.common.core.ProductType
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 internal class AccessCodePasswordSaverTest {
@@ -21,7 +31,7 @@ internal class AccessCodePasswordSaverTest {
     private val credentialManager: CredentialManager = mockk()
     private val activity: Activity = mockk()
     private val offers = InMemoryAccessCodeSaveOffers()
-    private val saver = AccessCodePasswordSaver(credentialManager, offers)
+    private val saver = AccessCodePasswordSaver(credentialManager, offers, awaitCardRemoved = { true })
 
     @Test
     fun `card code is saved under the card`() = runTest {
@@ -121,6 +131,112 @@ internal class AccessCodePasswordSaverTest {
         coVerify(exactly = 2) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
     }
 
+    @Test
+    fun `sheet that disappears without an answer completes once the app is back`() = runTest {
+        val (activity, lifecycle) = resumedActivity()
+        coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } coAnswers {
+            awaitCancellation()
+        }
+        val offer = launch { saver.offerToSave(activity, save(ProductType.CARD)) }
+        runCurrent()
+
+        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+        runCurrent()
+        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        advanceTimeBy(SHEET_ANSWER_GRACE_MS + 1)
+
+        assertTrue(offer.isCompleted)
+    }
+
+    @Test
+    fun `sheet that answers right after the app is back is not treated as lost`() = runTest {
+        val (activity, lifecycle) = resumedActivity()
+        val answer = CompletableDeferred<Unit>()
+        var isAnswered = false
+        coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } coAnswers {
+            answer.await()
+            isAnswered = true
+            mockk()
+        }
+        val offer = launch { saver.offerToSave(activity, save(ProductType.CARD)) }
+        runCurrent()
+
+        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+        runCurrent()
+        lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        advanceTimeBy(SHEET_ANSWER_GRACE_MS / 2)
+        answer.complete(Unit)
+        runCurrent()
+
+        assertTrue(offer.isCompleted)
+        assertTrue(isAnswered)
+    }
+
+    @Test
+    fun `sheet is shown only after the card leaves the phone`() = runTest {
+        val cardRemoved = CompletableDeferred<Unit>()
+        val saver = AccessCodePasswordSaver(
+            credentialManager,
+            offers,
+            awaitCardRemoved = {
+                cardRemoved.await()
+                true
+            },
+        )
+        coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } returns mockk()
+        val offer = launch { saver.offerToSave(activity, save(ProductType.CARD)) }
+        runCurrent()
+
+        coVerify(exactly = 0) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
+        cardRemoved.complete(Unit)
+        runCurrent()
+
+        coVerify(exactly = 1) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
+        assertTrue(offer.isCompleted)
+    }
+
+    @Test
+    fun `sheet is shown anyway when the card stays at the phone`() = runTest {
+        val saver = AccessCodePasswordSaver(credentialManager, offers, awaitCardRemoved = { awaitCancellation() })
+        coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } returns mockk()
+        val offer = launch { saver.offerToSave(activity, save(ProductType.CARD)) }
+
+        advanceTimeBy(CARD_REMOVAL_TIMEOUT_MS + 1)
+
+        coVerify(exactly = 1) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
+        assertTrue(offer.isCompleted)
+    }
+
+    @Test
+    fun `sheet is not shown when a new session starts before the card leaves the phone`() = runTest {
+        val saver = AccessCodePasswordSaver(credentialManager, offers, awaitCardRemoved = { false })
+
+        saver.offerToSave(activity, save(ProductType.CARD))
+
+        coVerify(exactly = 0) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
+    }
+
+    @Test
+    fun `entered code not offered because of a new session is offered next time`() = runTest {
+        var isCardRemoved = false
+        val saver = AccessCodePasswordSaver(credentialManager, offers, awaitCardRemoved = { isCardRemoved })
+        coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } returns mockk()
+        saver.offerToSave(activity, save(ProductType.CARD, isNewCode = false))
+
+        isCardRemoved = true
+        saver.offerToSave(activity, save(ProductType.CARD, isNewCode = false))
+
+        coVerify(exactly = 1) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
+    }
+
+    private fun resumedActivity(): Pair<Activity, LifecycleRegistry> {
+        val activity = mockk<Activity>(moreInterfaces = arrayOf(LifecycleOwner::class))
+        val lifecycle = LifecycleRegistry.createUnsafe(activity as LifecycleOwner)
+        lifecycle.currentState = Lifecycle.State.RESUMED
+        every { (activity as LifecycleOwner).lifecycle } returns lifecycle
+        return activity to lifecycle
+    }
+
     private suspend fun savedUsername(productType: ProductType): String {
         val request = slot<CreateCredentialRequest>()
         coEvery { credentialManager.createCredential(activity, capture(request)) } returns mockk()
@@ -154,6 +270,8 @@ internal class AccessCodePasswordSaverTest {
     }
 
     private companion object {
+        const val SHEET_ANSWER_GRACE_MS = 1_000L
+        const val CARD_REMOVAL_TIMEOUT_MS = 30_000L
         const val CARD_ID = "AC01000000000042"
         const val ACCESS_CODE = "Str0ng code"
     }
