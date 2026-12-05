@@ -11,6 +11,7 @@ import com.tangem.ViewDelegateMessage
 import com.tangem.common.CompletionResult
 import com.tangem.common.Timer
 import com.tangem.common.core.*
+import com.tangem.sdk.CardSdkFeatureToggles
 import com.tangem.sdk.R
 import com.tangem.sdk.SessionViewDelegateState
 import com.tangem.sdk.extensions.SecurityModeController
@@ -32,6 +33,7 @@ class NfcSessionDialog(
     private val nfcManager: NfcManager,
     private val compositeProvider: CompositeNfcLocationProvider,
     private val iconScanRes: Int? = null,
+    internal val featureToggles: CardSdkFeatureToggles = CardSdkFeatureToggles(),
 ) : BaseSdkDialog(context) {
 
     private lateinit var taskContainer: ViewGroup
