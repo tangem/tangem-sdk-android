@@ -123,6 +123,7 @@ class CardSession(
         }
 
         Log.session { "start card session with runnable" }
+        state = CardSessionState.Preparing
         prepareSession(runnable) { prepareResult ->
             when (prepareResult) {
                 is CompletionResult.Success -> {
@@ -422,8 +423,11 @@ class CardSession(
         if (state == CardSessionState.Inactive) return
 
         Log.session { "stop session" }
+        val isReaderStarted = state == CardSessionState.Active
         onStopSessionFinalize()
-        reader.stopSession()
+        if (isReaderStarted) {
+            reader.stopSession()
+        }
         if (scope.isActive) {
             scope.cancel()
         }
@@ -1217,6 +1221,13 @@ class CardSession(
 
     enum class CardSessionState {
         Inactive,
+
+        /**
+         * [startWithRunnable] is running [CardSessionRunnable.prepare]; the NFC reader is not started yet.
+         * The session already owns the SDK, so a new one must not be started until it reaches [Active] or
+         * fails back to [Inactive].
+         */
+        Preparing,
         Active,
     }
 

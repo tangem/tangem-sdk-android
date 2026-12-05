@@ -1335,7 +1335,7 @@ class TangemSdk(
 
     private fun checkSession(): Boolean {
         val session = cardSession ?: return false
-        return session.state == CardSession.CardSessionState.Active
+        return session.state != CardSession.CardSessionState.Inactive
     }
 
     companion object
