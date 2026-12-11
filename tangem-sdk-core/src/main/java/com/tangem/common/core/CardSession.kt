@@ -23,6 +23,7 @@ import com.tangem.crypto.pbkdf2Hash
 import com.tangem.operations.OpenSessionCommand
 import com.tangem.operations.PreflightReadMode
 import com.tangem.operations.PreflightReadTask
+import com.tangem.operations.attestation.api.TangemApiService
 import com.tangem.operations.preflightread.CardIdPreflightReadFilter
 import com.tangem.operations.preflightread.PreflightReadFilter
 import com.tangem.operations.read.ReadCommand
@@ -1106,6 +1107,7 @@ class CardSession(
         val formattedCardId = cardId?.let {
             CardIdFormatter(environment.config.cardIdDisplayFormat).getFormattedCardId(it)
         }
+        viewDelegate.onUserCodeRequested(type = type, cardId = cardId)
         viewDelegate.requestUserCode(
             type = type,
             isFirstAttempt = isFirstAttempt,
@@ -1115,6 +1117,7 @@ class CardSession(
             when (result) {
                 is CompletionResult.Success -> {
                     Log.session { "requestUserCode: Success" }
+                    viewDelegate.onUserCodeEntered(type = type, cardId = cardId, code = result.data)
                     updateEnvironment(type, result.data)
                     callback(CompletionResult.Success(Unit))
                 }
@@ -1197,6 +1200,7 @@ class CardSession(
             cardAccessTokensRepository = cardAccessTokensRepository,
             preflightReadFilter = null,
             runtimeAccessDataCache = runtimeAccessDataCache,
+            tangemApiService = environment.tangemApiService,
         )
         val config = environment.config.apply {
             userCodeRequestPolicy = UserCodeRequestPolicy.Default
@@ -1253,12 +1257,13 @@ class SessionBuilder(
     private val jsonRpcConverter: JSONRPCConverter,
     private val preflightReadFilter: PreflightReadFilter?,
     private val runtimeAccessDataCache: RuntimeAccessDataCache,
+    private val tangemApiService: TangemApiService,
 ) {
     fun build(config: Config, cardId: String? = null, initialMessage: Message? = null): CardSession {
         return CardSession(
             cardId = cardId,
             viewDelegate = viewDelegate,
-            environment = SessionEnvironment(config, secureStorage),
+            environment = SessionEnvironment(config, secureStorage, tangemApiService),
             userCodeRepository = accessCodeRepository,
             reader = reader,
             jsonRpcConverter = jsonRpcConverter,

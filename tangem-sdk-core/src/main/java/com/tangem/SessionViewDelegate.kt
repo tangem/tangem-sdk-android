@@ -3,6 +3,7 @@ package com.tangem
 import com.squareup.moshi.JsonClass
 import com.tangem.common.StringsLocator
 import com.tangem.common.UserCodeType
+import com.tangem.common.card.Card
 import com.tangem.common.core.CompletionCallback
 import com.tangem.common.core.Config
 import com.tangem.common.core.ProductType
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
  *
  * Its default implementation, DefaultCardManagerDelegate, is in our tangem-sdk module.
  */
+@Suppress("TooManyFunctions")
 interface SessionViewDelegate {
 
     val viewVisibility: StateFlow<Boolean>
@@ -74,6 +76,18 @@ interface SessionViewDelegate {
         cardId: String?,
         callback: CompletionCallback<String>,
     )
+
+    /** Called every time the session reads the card it is connected to. */
+    fun onCardRead(card: Card) {}
+
+    /** Called right before [requestUserCode], with [cardId] not formatted for display. */
+    fun onUserCodeRequested(type: UserCodeType, cardId: String?) {}
+
+    /**
+     * Called when the user has entered a code requested by [requestUserCode]. [cardId] is not formatted for display.
+     * The card has accepted the code only if the session then succeeds: a wrong code is requested again.
+     */
+    fun onUserCodeEntered(type: UserCodeType, cardId: String?, code: String) {}
 
     fun showWelcomeBackWarning(callback: CompletionCallback<Unit>)
 

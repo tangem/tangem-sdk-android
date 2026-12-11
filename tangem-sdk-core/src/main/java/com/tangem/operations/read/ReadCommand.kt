@@ -36,6 +36,7 @@ class ReadCommand : Command<ReadResponse>() {
                 is CompletionResult.Success -> {
                     session.environment.card = it.data.card
                     session.environment.walletData = it.data.walletData
+                    session.viewDelegate.onCardRead(it.data.card)
                     callback(it)
                 }
                 is CompletionResult.Failure -> callback(CompletionResult.Failure(it.error))

@@ -1,5 +1,6 @@
 package com.tangem.sdk
 
+import androidx.credentials.PendingGetCredentialRequest
 import com.tangem.Message
 import com.tangem.WrongValueType
 import com.tangem.common.UserCodeType
@@ -27,14 +28,20 @@ sealed class SessionViewDelegateState {
         val isFirstAttempt: Boolean,
         val showForgotButton: Boolean,
         val cardId: String?,
+        val cardIdSuffix: String? = null,
         val callback: CompletionCallback<String>,
+        /** Offers the access code saved in the password manager for this card as a suggestion in the field. */
+        val savedCodeRequest: PendingGetCredentialRequest? = null,
     ) : SessionViewDelegateState()
 
     data class PinChangeRequested(
         val type: UserCodeType,
         val cardId: String?,
+        val cardIdSuffix: String? = null,
         val callback: CompletionCallback<String>,
     ) : SessionViewDelegateState()
+
+    data class AccessCodeChanged(val cardIdSuffix: String?) : SessionViewDelegateState()
 
     data class ResetCodes(
         val type: UserCodeType,

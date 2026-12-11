@@ -13,6 +13,7 @@ import com.tangem.common.core.CompletionCallback
 import com.tangem.common.core.Config
 import com.tangem.common.core.ProductType
 import com.tangem.common.core.TangemError
+import com.tangem.common.card.Card
 import com.tangem.common.card.EllipticCurve
 import com.tangem.common.card.FirmwareVersion
 import com.tangem.common.extensions.VoidCallback
@@ -42,7 +43,6 @@ class DependencyContainer(context: Context) {
                 DerivationPath(rawPath = "m/44/1"),
             ),
         )
-        tangemApiBaseUrl = "https://api.tangem.org/"
     }
 
     val logger: TangemSdkLogger = TangemSdk.createLogger(LogFormat.StairsFormatter())
@@ -90,6 +90,7 @@ class DependencyContainer(context: Context) {
             nfcAvailabilityProvider = nfcAvailabilityProvider,
             secureStorage = secureStorage,
             wordlist = wordlist,
+            tangemApiService = DemoTangemApiService(),
             config = config,
             authenticationManager = authenticationManager,
             keystoreManager = TangemSdk.initKeystoreManager(authenticationManager, secureStorage),
@@ -101,6 +102,7 @@ class DependencyContainer(context: Context) {
      * [DefaultSessionViewDelegate], allowing the singleton [TangemSdk] to show dialogs
      * on whichever activity is currently active.
      */
+    @Suppress("TooManyFunctions")
     private class ProxySessionViewDelegate : SessionViewDelegate {
 
         var delegate: SessionViewDelegate? = null
@@ -157,6 +159,18 @@ class DependencyContainer(context: Context) {
             callback: CompletionCallback<String>,
         ) {
             delegate?.requestUserCode(type, isFirstAttempt, showForgotButton, cardId, callback)
+        }
+
+        override fun onCardRead(card: Card) {
+            delegate?.onCardRead(card)
+        }
+
+        override fun onUserCodeRequested(type: UserCodeType, cardId: String?) {
+            delegate?.onUserCodeRequested(type, cardId)
+        }
+
+        override fun onUserCodeEntered(type: UserCodeType, cardId: String?, code: String) {
+            delegate?.onUserCodeEntered(type, cardId, code)
         }
 
         override fun showWelcomeBackWarning(callback: CompletionCallback<Unit>) {

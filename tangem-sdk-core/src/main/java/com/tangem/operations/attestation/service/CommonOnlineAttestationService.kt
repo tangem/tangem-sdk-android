@@ -3,16 +3,14 @@ package com.tangem.operations.attestation.service
 import com.tangem.Log
 import com.tangem.common.CompletionResult
 import com.tangem.common.core.TangemSdkError
+import com.tangem.common.extensions.toHexString
 import com.tangem.common.json.MoshiJsonConverter
 import com.tangem.common.services.CardVerificationInfoStore
-import com.tangem.common.services.Result
 import com.tangem.common.services.secure.SecureStorage
-import com.tangem.common.services.toTangemSdkError
+import com.tangem.operations.attestation.api.TangemApiResult
 import com.tangem.operations.attestation.api.TangemApiService
 import com.tangem.operations.attestation.api.models.CardVerificationInfoResponse
 import com.tangem.operations.attestation.verification.OnlineAttestationVerifier
-import retrofit2.HttpException
-import java.io.EOFException
 
 internal class CommonOnlineAttestationService(
     private val tangemApiService: TangemApiService,
@@ -31,7 +29,7 @@ internal class CommonOnlineAttestationService(
         cardPublicKey: ByteArray,
     ): CompletionResult<CardVerificationInfoResponse> {
         return when (val result = getAttestationData(cardId, cardPublicKey)) {
-            is Result.Success -> {
+            is TangemApiResult.Success -> {
                 val isVerified = onlineAttestationVerifier.verify(response = result.data)
 
                 if (isVerified) {
@@ -43,14 +41,16 @@ internal class CommonOnlineAttestationService(
                     CompletionResult.Failure(TangemSdkError.CardVerificationFailed())
                 }
             }
-            is Result.Failure -> {
-                Log.error { "Failed to get attestation data: ${result.error}" }
+            TangemApiResult.NotFound -> {
+                Log.error { "Attestation data not found" }
 
-                if (result.error.isDataNotFoundException() || result.error.isEmptyResponseBody()) {
-                    CompletionResult.Failure(error = TangemSdkError.CardVerificationFailed())
-                } else {
-                    CompletionResult.Failure(error = result.toTangemSdkError())
-                }
+                CompletionResult.Failure(TangemSdkError.CardVerificationFailed())
+            }
+            is TangemApiResult.Failure -> {
+                Log.error { "Failed to get attestation data: ${result.cause}" }
+
+                val error = result.cause as? TangemSdkError ?: TangemSdkError.ExceptionError(result.cause)
+                CompletionResult.Failure(error)
             }
         }
     }
@@ -58,23 +58,24 @@ internal class CommonOnlineAttestationService(
     private suspend fun getAttestationData(
         cardId: String,
         cardPublicKey: ByteArray,
-    ): Result<CardVerificationInfoResponse> {
+    ): TangemApiResult<CardVerificationInfoResponse> {
         val cache = cardVerificationInfoStore.get(cardPublicKey)
 
-        if (cache != null) return Result.Success(data = cache)
+        if (cache != null) return TangemApiResult.Success(data = cache)
 
-        return tangemApiService.getOnlineAttestationResponse(cardId, cardPublicKey)
+        return when (val result = tangemApiService.getCardVerificationInfo(cardId, cardPublicKey.toHexString())) {
+            is TangemApiResult.Success -> TangemApiResult.Success(
+                data = CardVerificationInfoResponse(
+                    manufacturerSignature = result.data.manufacturerSignature,
+                    issuerSignature = result.data.issuerSignature,
+                ),
+            )
+            TangemApiResult.NotFound -> TangemApiResult.NotFound
+            is TangemApiResult.Failure -> result
+        }
     }
-
-    private fun Throwable.isDataNotFoundException(): Boolean {
-        return this is HttpException && code() in DATA_NOT_FOUND_ERROR_CODES
-    }
-
-    private fun Throwable.isEmptyResponseBody(): Boolean = this is EOFException
 
     private companion object {
-
-        val DATA_NOT_FOUND_ERROR_CODES = setOf(403, 404)
 
         fun createDefaultStore(secureStorage: SecureStorage): CardVerificationInfoStore {
             return CardVerificationInfoStore(

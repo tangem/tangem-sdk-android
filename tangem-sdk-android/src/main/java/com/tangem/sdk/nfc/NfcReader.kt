@@ -113,6 +113,8 @@ class NfcReader : CardReader {
     }
 
     override fun stopSession(cancelled: Boolean) {
+        // the session cancels the scope right after this call, which may drop the launch below before it runs
+        listener?.readingIsActive = false
         scope?.launchWithLock(readerMutex) {
             Log.nfc { "stop NFC session, thread ${Thread.currentThread().id}" }
             listener?.readingIsActive = false

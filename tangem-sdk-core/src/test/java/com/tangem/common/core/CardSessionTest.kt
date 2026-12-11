@@ -11,7 +11,11 @@ internal class CardSessionTest {
 
     private val session = CardSession(
         viewDelegate = mockk(relaxed = true),
-        environment = SessionEnvironment(config = Config(), secureStorage = mockk(relaxed = true)),
+        environment = SessionEnvironment(
+            config = Config(),
+            secureStorage = mockk(relaxed = true),
+            tangemApiService = mockk(),
+        ),
         userCodeRepository = null,
         preflightReadFilter = null,
         cardAccessTokensRepository = null,

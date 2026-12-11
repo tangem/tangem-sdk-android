@@ -59,4 +59,25 @@
     <color name="sdk_warning_background">#33FFB71B</color>
     <color name="sdk_warning_text">#1E1E1E</color>
 
+    <color name="sdk_color_bg_primary">#F4F4F4</color>
+    <color name="sdk_color_bg_inverse">#0F0F0F</color>
+    <color name="sdk_color_text_primary">#0F0F0F</color>
+    <color name="sdk_color_text_secondary">#990F0F0F</color>
+    <color name="sdk_color_text_inverse_primary">#FFFFFF</color>
+    <color name="sdk_color_icon_primary">#0F0F0F</color>
+    <color name="sdk_graphic_status_attention">#FFB71B</color>
+    <color name="sdk_graphic_status_attention_20">#33FFB71B</color>
+    <color name="sdk_text_neutral_primary">#1E1E1E</color>
+    <color name="sdk_color_bg_disabled">#D0D0D0</color>
+    <color name="sdk_color_bg_status_warning_subtle">#FEF5E5</color>
+    <color name="sdk_color_text_tertiary">#660F0F0F</color>
+    <color name="sdk_color_text_status_info">#0090F9</color>
+    <color name="sdk_color_text_status_error">#FE4142</color>
+    <color name="sdk_color_border_tertiary">#33000000</color>
+    <color name="sdk_color_border_status_error">#FE4142</color>
+    <color name="sdk_color_border_status_warning_subtle">#F7CA75</color>
+    <color name="sdk_color_icon_status_error">#FE4142</color>
+    <color name="sdk_color_icon_status_warning">#E68A03</color>
+    <color name="sdk_color_icon_accent">#0099FF</color>
+
 </resources>

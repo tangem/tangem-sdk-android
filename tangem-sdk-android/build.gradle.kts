@@ -54,6 +54,7 @@ dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.constraintlayout)
+    implementation(libs.androidx.credentials)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.fragment.ktx)
     implementation(libs.androidx.lifecycle.runtime)
@@ -71,6 +72,7 @@ dependencies {
     // testing
     testImplementation(libs.test.junit4)
     testImplementation(libs.test.mockk)
+    testImplementation(libs.test.kotlin.coroutines)
     androidTestImplementation(libs.test.androidx.espresso)
     androidTestImplementation(libs.test.androidx.runner)
 }
